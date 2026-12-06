@@ -1,11 +1,13 @@
 // Kombinations-Assistent: Welcher Sitz passt heute am besten?
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, CalendarDays, ChevronDown, ChevronUp, CloudOff, Compass, Loader2, Minus, Play, Plus, RotateCcw } from 'lucide-react'
+import { BookOpen, CalendarDays, CalendarRange, ChevronDown, ChevronUp, CloudOff, Compass, Loader2, Minus, Play, Plus, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { KiRecommendation } from '../ai/KiRecommendation'
+import { scoreColor, SpeciesPicker, useStandCenter, useStands, useTarget } from '../assistant/shared'
 import { usePlanConditions } from '../assistant/usePlanConditions'
+import { WeekPlanPage } from '../assistant/WeekPlanPage'
 import { Chip, useToast } from '../components/ui'
-import { db, type Facility } from '../db/db'
+import { db } from '../db/db'
 import { setSetting, useSetting } from '../db/settings'
 import { bestWindFor, huntStats, OWN_DATA_HALF, rateStands, type StandRating, type StatGroup } from '../domain/assistant'
 import { weatherCodeText } from '../domain/environment'
@@ -15,17 +17,20 @@ import { classStateText, seasonOverview } from '../domain/knowledge'
 import { inPhase, phaseLabel } from '../domain/phases'
 import { RULES, STRENGTHS, type RuleSettings } from '../domain/rules'
 import { startHunt } from '../journal/huntActions'
-import { useSpecies } from '../journal/hooks'
 import { useCalendar, useSeasons, useSpeciesNames } from '../knowledge/hooks'
-import { COMPASS_8, compass16, fromPos, type LatLng } from '../lib/geo'
+import { COMPASS_8, compass16 } from '../lib/geo'
 import { navigate } from '../lib/router'
 import { eveningStart, morningStart } from '../lib/sun'
 import { fmtDate, fmtTime, fromBerlinLocal, toBerlinLocal } from '../lib/time'
 
 type Tab = 'empfehlung' | 'statistik' | 'regelwerk'
 
-export default function AssistantPage() {
+export default function AssistantPage({ parts = [] }: { parts?: string[] }) {
   const [tab, setTab] = useState<Tab>('empfehlung')
+  // Unterseite: beste Zeiten der nächsten 7 Tage
+  if (parts[0] === 'woche') return <WeekPlanPage />
+  // Aus dem Wochenplan: bestimmten Zeitpunkt im Assistenten öffnen (#/assistent/zeit/2026-12-08T15:40)
+  const initialTime = parts[0] === 'zeit' && parts[1] ? decodeURIComponent(parts[1]) : null
   return (
     <div className="h-full overflow-y-auto p-4 pt-safe">
       <h1 className="mb-1 text-2xl font-bold">Kombinations-Assistent</h1>
@@ -43,51 +48,18 @@ export default function AssistantPage() {
           </button>
         ))}
       </div>
-      {tab === 'empfehlung' && <Recommendation />}
+      {tab === 'empfehlung' && <Recommendation key={initialTime ?? ''} initialTime={initialTime} />}
       {tab === 'statistik' && <Statistics />}
       {tab === 'regelwerk' && <RuleEditor />}
     </div>
   )
 }
 
-// ---------- gemeinsame Bausteine ----------
-
-function useStands(): Facility[] | undefined {
-  return useLiveQuery(async () => (await db.facilities.toArray()).filter((f) => typeInfo(f.type).isStand && f.geometry.type === 'Point'), [])
-}
-
-function SpeciesPicker() {
-  const species = useSpecies()
-  const value = useSetting('assistantSpecies') ?? 'rehwild'
-  return (
-    // Eine wischbare Zeile statt vieler Zeilen
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 whitespace-nowrap [&>*]:shrink-0">
-      <Chip active={value === 'alle'} onClick={() => setSetting('assistantSpecies', 'alle')}>
-        Alle
-      </Chip>
-      {species.map((s) => (
-        <Chip key={s.id} active={value === s.id} onClick={() => setSetting('assistantSpecies', s.id)}>
-          {s.name}
-        </Chip>
-      ))}
-    </div>
-  )
-}
-
-function useTarget() {
-  const species = useSpecies()
-  const value = useSetting('assistantSpecies') ?? 'rehwild'
-  const speciesId = value === 'alle' ? null : value
-  return { speciesId, speciesName: species.find((s) => s.id === speciesId)?.name ?? 'Wild' }
-}
-
-const scoreColor = (s: number) => (s >= 70 ? 'bg-good text-bg' : s >= 45 ? 'bg-hint text-bg' : 'bg-warn text-bg')
-
 // ---------- Empfehlung ----------
 
 type Preset = 'abend' | 'morgen' | 'jetzt' | 'frei'
 
-function Recommendation() {
+function Recommendation({ initialTime }: { initialTime: string | null }) {
   const stands = useStands()
   const facilities = useLiveQuery(() => db.facilities.toArray(), [])
   const hunts = useLiveQuery(() => db.hunts.toArray(), [])
@@ -97,19 +69,14 @@ function Recommendation() {
   const scentWidth = useSetting('scentWidth') ?? 40
   const { speciesId, speciesName } = useTarget()
 
-  const [preset, setPreset] = useState<Preset>('abend')
-  const [custom, setCustom] = useState(() => toBerlinLocal(new Date()))
+  const [preset, setPreset] = useState<Preset>(initialTime ? 'frei' : 'abend')
+  const [custom, setCustom] = useState(() => initialTime ?? toBerlinLocal(new Date()))
   const [nowAt, setNowAt] = useState(() => roundTo5(Date.now()))
   const [manualWind, setManualWind] = useState<number | null>(null)
   const [open, setOpen] = useState<string | null>(null)
 
   // Mittelpunkt der Sitze – dafür wird das Wetter abgefragt
-  const center = useMemo<LatLng | null>(() => {
-    if (!stands?.length) return null
-    const own = stands.filter((s) => !s.demo)
-    const list = (own.length ? own : stands).map((s) => fromPos((s.geometry as { coordinates: number[] }).coordinates))
-    return { lat: round3(list.reduce((a, p) => a + p.lat, 0) / list.length), lng: round3(list.reduce((a, p) => a + p.lng, 0) / list.length) }
-  }, [stands])
+  const center = useStandCenter(stands)
 
   const start = useMemo(() => {
     if (!center) return nowAt
@@ -183,6 +150,9 @@ function Recommendation() {
         <p className="mb-3 text-sm text-ink-dim">
           {fmtDate(new Date(start))}, {fmtTime(new Date(start))}–{fmtTime(new Date(end))} Uhr
         </p>
+        <button className="btn btn-primary mb-4 w-full" onClick={() => navigate('assistent', 'woche')}>
+          <CalendarRange /> Beste Zeiten der nächsten 7 Tage
+        </button>
         <SpeciesPicker />
         {env && <ConditionsView env={env} weather={weather} manualWind={manualWind} setManualWind={setManualWind} />}
         <CalendarBox time={start} speciesId={speciesId} speciesName={speciesName} />
@@ -503,7 +473,6 @@ function RuleEditor() {
 // ---------- Hilfen ----------
 
 const roundTo5 = (t: number) => Math.round(t / 300000) * 300000
-const round3 = (x: number) => Math.round(x * 1000) / 1000
 const fmt1 = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 1 })
 
 // ---------- Jagdkalender & eigene Jagdzeiten zum geplanten Zeitpunkt ----------

@@ -42,7 +42,7 @@ export default function App() {
           {route === 'karte' && <MapPage />}
           {route === 'sichtungen' && <SightingsPage />}
           {route === 'tagebuch' && <JournalPage parts={parts} />}
-          {route === 'assistent' && <AssistantPage />}
+          {route === 'assistent' && <AssistantPage key={parts.join('/')} parts={parts} />}
           {route === 'mehr' && <SettingsPage />}
           {route === 'wissen' && <KnowledgePage key={parts.join('/')} parts={parts} />}
         </main>

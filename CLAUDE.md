@@ -85,6 +85,20 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   fehlende Zeiten → Annahme + Hinweis, Zukunft/Datum ungültig sperrt, mögliche Doppelte nicht vorausgewählt), `draftToRecords`
   (Ansitz + Sichtungen + Erlegungen, Wind/Temperatur als `overrides`, Unzuordnbares wörtlich in `notes`, Wetter lädt aus dem Archiv).
   Fotos werden nicht gespeichert. Nutzer prüft Datum/Zeit/Sitz vor dem Übernehmen.
+- [x] (Zusatz, 06.12.2026) **Beste Jagdzeiten der nächsten 7 Tage**: Knopf im Assistenten unter „Wann und worauf?“ →
+  Unterseite `#/assistent/woche` (`src/assistant/WeekPlanPage.tsx`). Logik `src/domain/weekPlan.ts` (`planWeek`, rein, getestet):
+  jede Halbstunde Punkte (Start 50, ± Gründe je Faktor): Aktivität der Wildart nach Sonnenstand (Dämmerungsspitzen aus
+  `SPECIES_PROFILES`), **Verschiebung** (`activityShift`: helle Mondnacht + Störung tagsüber → Austreten später; bedeckt/kurze
+  Wintertage → früher; Hitze → später; nach heller Mondnacht schwächere Morgenspitze), Solunar (`src/domain/solunar.ts`, über
+  Mondhöhe in 5-min-Schritten, kleines Gewicht), Luftdruck, Temperatursturz/Hitze, Regen/nach dem Regen, Wind/Böen, Nebel/Feuchte,
+  Mondlicht zum Ansprechen (nur nachtaktive Arten), Wochenende/Feiertag (`src/lib/holidays.ts`, Niedersachsen; Störungsanteil aus
+  dem Tagebuch, wenn ≥ 4 Ansitze), Brunft/Blatt/Rausch/Ranz aus dem eigenen Jagdkalender. Fenster: Morgen/Abend je 2 h, Nacht 3 h
+  (nur nachtaktive Arten oder „Alle“); tagaktive Arten nur bis nautische Dämmerung. Je Fenster eine Zeile pro Faktor,
+  Mischung mit ähnlichen Tagebuch-Ansitzen wie im Assistenten, bester Sitz per `rateStands` mit dem Wind des Fensters.
+  Tage mit Schonzeit laut eigener Tabelle werden aus „Die besten Zeiträume“ ausgeblendet. Ab Tag 4 „Vorhersage unsicherer“.
+  Eine Wetterabfrage (Vortage −4 bis +7). „Im Assistenten genauer ansehen“ öffnet `#/assistent/zeit/<YYYY-MM-DDTHH:mm>`.
+  Gemeinsame Bausteine Assistent/Woche: `src/assistant/shared.tsx`. Jagdwetter.com war aus der Arbeitsumgebung nicht erreichbar;
+  es wurden keine Daten/Texte von dort übernommen.
 - [ ] 8 KI-Chat zu Revier und Daten + Rückmeldung nach dem Ansitz (zu Fazit und Fehlern, konkrete Tipps).
   System-Prompt-Regeln: nur mitgeschicktes Wissen und eigene Daten, nichts erfinden; jede Aussage kennzeichnen
   („aus deinem Tagebuch (n Ansitze)“ / „aus dem Jagdwissen“ / „Vermutung“); offen sagen, wenn Daten nicht reichen;
