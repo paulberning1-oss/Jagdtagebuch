@@ -1,7 +1,9 @@
 // Jagdwissen: je Wildart Verhaltenswissen + Jahreskalender, bearbeitbarer Jagdkalender,
 // eigene Jagd-/Schonzeiten (nur vom Nutzer gepflegt), Reiter „Aktuell“ (was ist heute frei, was läuft).
-// Route: #/wissen[/<reiter>[/<wildart>]] – eigener Knopf „Aktuell“ in der unteren Leiste.
-import { Check, ListChecks, Pencil, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
+// Route: #/wissen[/<reiter>[/<wildart>[/<mine|alle>]]] – eigener Knopf „Aktuell“ in der unteren Leiste.
+// Prüfen/Bearbeiten auf eigener Unterseite: #/wissen/pruefen/<wissen|kalender>/<wildart>[/<mine|alle>]
+// (die Lese-Ansicht zeigt nur EINEN Knopf „Prüfen und bearbeiten“ statt Knöpfen an jedem Abschnitt).
+import { Check, ChevronLeft, ChevronRight, ListChecks, Pencil, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ask } from '../components/ConfirmDialog'
 import { SpeechTextarea } from '../components/SpeechTextarea'
@@ -32,6 +34,7 @@ import { YearBar } from '../knowledge/YearBar'
 import { Overlay, Zoomable } from '../components/Zoomable'
 import { newId } from '../lib/id'
 import { fmtDate } from '../lib/time'
+import { navigate } from '../lib/router'
 
 type Tab = 'aktuell' | 'wissen' | 'kalender' | 'jagdzeiten'
 const TABS: [Tab, string][] = [
@@ -48,11 +51,20 @@ const ALLE = 'alle'
 const sid = (key: string) => (key === ALLG ? null : key)
 const TRASH_NOTE = 'Wiederherstellbar unter „Mehr → Zuletzt gelöscht“.'
 
+type Scope = 'mine' | 'alle'
+
 export default function KnowledgePage({ parts }: { parts: string[] }) {
+  if (parts[0] === 'pruefen')
+    return <ReviewPage kind={parts[1] === 'kalender' ? 'kalender' : 'wissen'} speciesKey={parts[2] ?? 'rehwild'} scope={parts[3] === 'alle' ? 'alle' : 'mine'} />
+  return <KnowledgeMain parts={parts} />
+}
+
+function KnowledgeMain({ parts }: { parts: string[] }) {
   const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === parts[0]) ? (parts[0] as Tab) : 'aktuell')
   const [species, setSpecies] = useState<string>(parts[1] ?? 'rehwild')
   // Leiste in Wissen/Kalender: „Meine Wildarten“ oder „Alle Wildarten“
-  const [scope, setScope] = useState<'mine' | 'alle'>('mine')
+  const [scope, setScope] = useState<Scope>(parts[2] === 'alle' ? 'alle' : 'mine')
+  const review = (kind: 'wissen' | 'kalender', key: string) => navigate('wissen', 'pruefen', kind, key, scope)
 
   return (
     <div className="h-full overflow-y-auto p-4 pt-safe">
@@ -75,8 +87,14 @@ export default function KnowledgePage({ parts }: { parts: string[] }) {
       {(tab === 'wissen' || tab === 'kalender') && (
         <SpeciesChips value={species} onChange={setSpecies} withAll={tab === 'kalender'} scope={scope} onScope={setScope} />
       )}
-      {tab === 'wissen' && <KnowledgeTab speciesKey={species === ALLE ? 'rehwild' : species} onCalendar={() => setTab('kalender')} />}
-      {tab === 'kalender' && <CalendarTab speciesKey={species} onPickSpecies={setSpecies} scope={scope} />}
+      {tab === 'wissen' && (
+        <KnowledgeTab
+          speciesKey={species === ALLE ? 'rehwild' : species}
+          onCalendar={() => setTab('kalender')}
+          onReview={() => review('wissen', species === ALLE ? 'rehwild' : species)}
+        />
+      )}
+      {tab === 'kalender' && <CalendarTab speciesKey={species} onPickSpecies={setSpecies} scope={scope} onReview={(k) => review('kalender', k)} />}
       {tab === 'jagdzeiten' && <SeasonsTab />}
     </div>
   )
@@ -161,11 +179,33 @@ function StatusToggle({ status, onChange }: { status: KnowStatus; onChange: (s: 
 
 // ---------- Wissen ----------
 
-function KnowledgeTab({ speciesKey, onCalendar }: { speciesKey: string; onCalendar: () => void }) {
+/** Ein großer Knopf zur Unterseite „Prüfen und bearbeiten“ */
+function ReviewButton({ onClick, done, total, what }: { onClick: () => void; done: number; total: number; what: string }) {
+  return (
+    <button className="btn mb-4 w-full !justify-between !py-3 text-left" onClick={onClick}>
+      <span>
+        <span className="block text-lg font-bold">
+          <Pencil className="mr-1 inline size-5" /> Prüfen und bearbeiten
+        </span>
+        <span className="block text-sm font-normal text-ink-dim">
+          {total ? `${done} von ${total} ${what} geprüft` : 'Eigenes eintragen'}
+        </span>
+      </span>
+      <ChevronRight className="size-6 shrink-0" />
+    </button>
+  )
+}
+
+/** kleiner Hinweis statt großer Plakette */
+function UncheckedMark({ status, own }: { status: KnowStatus; own?: boolean }) {
+  if (own) return <span className="text-xs text-accent">eigenes Wissen</span>
+  return status === 'geprueft' ? null : <span className="text-xs text-hint">ungeprüft</span>
+}
+
+function KnowledgeTab({ speciesKey, onCalendar, onReview }: { speciesKey: string; onCalendar: () => void; onReview: () => void }) {
   const all = useKnowledge()
   const calendar = useCalendar()
   const names = useSpeciesNames()
-  const [adding, setAdding] = useState<KnowledgeEntry | null>(null)
   const speciesId = sid(speciesKey)
   const list = useMemo(() => (all ?? []).filter((k) => k.speciesId === speciesId), [all, speciesId])
   const phases = useMemo(() => (calendar ?? []).filter((p) => p.speciesId === speciesId), [calendar, speciesId])
@@ -175,43 +215,67 @@ function KnowledgeTab({ speciesKey, onCalendar }: { speciesKey: string; onCalend
   if (!all) return <p className="text-ink-dim">Lade…</p>
   return (
     <>
-      <p className="mb-4 rounded-xl border border-hint/40 bg-panel p-3 text-sm text-ink-dim">
-        Die Vorschläge sind allgemeines Wissen aus der Jagdpraxis und <b className="text-hint">ungeprüft</b>. Prüfe jeden Abschnitt, ändere
-        ihn oder ergänze dein eigenes Wissen (z. B. was Opa sagt) und setze ihn dann auf <b className="text-good">geprüft</b>. Die KI nutzt
-        später nur geprüftes Wissen – ungeprüftes nur, wenn du es ausdrücklich erlaubst.
-      </p>
+      <ReviewButton onClick={onReview} done={checked} total={list.length} what="Abschnitten" />
 
       <section className="card mb-4">
-        <Zoomable
-          title={`Jahreskalender ${name}`}
-          action={
-            <button className="btn !min-h-11 shrink-0 !px-3 !text-base" onClick={onCalendar} aria-label="Bearbeiten">
-              <Pencil className="size-5" />
-            </button>
-          }
-        >
-          {(big) => <YearBar rows={phases} onPick={big ? undefined : onCalendar} big={big} />}
-        </Zoomable>
+        <Zoomable title={`Jahreskalender ${name}`}>{(big) => <YearBar rows={phases} onPick={big ? undefined : onCalendar} big={big} />}</Zoomable>
       </section>
 
-      <div className="mb-2 flex items-center gap-2">
-        <h2 className="flex-1 text-sm font-semibold uppercase tracking-wide text-ink-dim">
-          {list.length ? `Verhalten · ${checked} von ${list.length} geprüft` : 'Verhalten'}
-        </h2>
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-dim">Verhalten</h2>
+      <div className="grid gap-3 pb-6">
+        {list.map((k) => (
+          <KnowledgeRead key={k.id} entry={k} />
+        ))}
+        {!list.length && <p className="text-ink-dim">Für {name} gibt es noch kein Wissen. Über „Prüfen und bearbeiten“ kannst du eigenes eintragen.</p>}
       </div>
+    </>
+  )
+}
+
+/** Nur lesen – Prüfen/Bearbeiten gibt es auf der Unterseite */
+function KnowledgeRead({ entry }: { entry: KnowledgeEntry }) {
+  return (
+    <div className="card">
+      <div className="mb-1 flex items-baseline gap-2">
+        <h3 className="flex-1 text-lg font-bold">{entry.title}</h3>
+        <UncheckedMark status={entry.status} own={entry.own} />
+      </div>
+      <p className="whitespace-pre-line text-ink">{entry.text}</p>
+      {entry.addition?.trim() && (
+        <div className="mt-2 rounded-lg border-l-4 border-accent bg-panel-2 p-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Ergänzung{entry.source ? ` · ${entry.source}` : ''}</p>
+          <p className="whitespace-pre-line">{entry.addition}</p>
+        </div>
+      )}
+      {entry.own && entry.source && <p className="mt-1 text-sm text-ink-dim">Quelle: {entry.source}</p>}
+    </div>
+  )
+}
+
+/** Unterseite: alle Abschnitte einer Wildart prüfen und bearbeiten */
+function KnowledgeReview({ speciesId }: { speciesId: string | null }) {
+  const all = useKnowledge()
+  const [adding, setAdding] = useState<KnowledgeEntry | null>(null)
+  const list = useMemo(() => (all ?? []).filter((k) => k.speciesId === speciesId), [all, speciesId])
+  if (!all) return <p className="text-ink-dim">Lade…</p>
+  return (
+    <>
+      <p className="mb-4 rounded-xl border border-hint/40 bg-panel p-3 text-sm text-ink-dim">
+        Die Vorschläge sind allgemeines Wissen aus der Jagdpraxis und <b className="text-hint">ungeprüft</b>. Lies jeden Abschnitt, ändere
+        oder ergänze ihn (z. B. was Opa sagt) und setze ihn dann auf <b className="text-good">geprüft</b>. Die KI nutzt nur geprüftes Wissen –
+        ungeprüftes nur, wenn du es ausdrücklich erlaubst.
+      </p>
       <div className="grid gap-3 pb-3">
         {list.map((k) => (
           <KnowledgeCard key={k.id} entry={k} />
         ))}
-        {!list.length && !adding && <p className="text-ink-dim">Für {name} gibt es noch keine Abschnitte. Leg einen eigenen an.</p>}
+        {!list.length && !adding && <p className="text-ink-dim">Noch keine Abschnitte. Leg einen eigenen an.</p>}
         {adding && <KnowledgeCard entry={adding} isNew onDone={() => setAdding(null)} />}
       </div>
       {!adding && (
         <button
           className="btn mb-6 w-full"
-          onClick={() =>
-            setAdding({ id: newId(), speciesId, title: '', text: '', status: 'geprueft', own: true, order: 1000 + list.length })
-          }
+          onClick={() => setAdding({ id: newId(), speciesId, title: '', text: '', status: 'geprueft', own: true, order: 1000 + list.length })}
         >
           <Plus /> Eigener Abschnitt
         </button>
@@ -328,12 +392,20 @@ function KnowledgeCard({ entry, isNew = false, onDone }: { entry: KnowledgeEntry
 
 // ---------- Kalender ----------
 
-function CalendarTab({ speciesKey, onPickSpecies, scope }: { speciesKey: string; onPickSpecies: (k: string) => void; scope: 'mine' | 'alle' }) {
+function CalendarTab({
+  speciesKey,
+  onPickSpecies,
+  scope,
+  onReview,
+}: {
+  speciesKey: string
+  onPickSpecies: (k: string) => void
+  scope: Scope
+  onReview: (key: string) => void
+}) {
   const calendar = useCalendar()
   const names = useSpeciesNames()
   const species = useSpeciesScope(scope)
-  const [editing, setEditing] = useState<string | null>(null)
-  const [adding, setAdding] = useState<CalendarPhase | null>(null)
 
   if (!calendar) return <p className="text-ink-dim">Lade…</p>
 
@@ -376,11 +448,54 @@ function CalendarTab({ speciesKey, onPickSpecies, scope }: { speciesKey: string;
   const speciesId = sid(speciesKey)
   const list = calendar.filter((p) => p.speciesId === speciesId)
   const name = speciesId ? (names.get(speciesId) ?? speciesId) : 'Allgemein'
+  const checked = list.filter((p) => p.own || p.status === 'geprueft').length
+  const now = Date.now()
   return (
     <>
-      {intro}
+      <ReviewButton onClick={() => onReview(speciesKey)} done={checked} total={list.length} what="Phasen" />
       <section className="card mb-4">
-        <Zoomable title={`Jahreskalender ${name}`}>{(big) => <YearBar rows={list} onPick={big ? undefined : setEditing} big={big} />}</Zoomable>
+        <Zoomable title={`Jahreskalender ${name}`}>
+          {(big) => <YearBar rows={list} onPick={big ? undefined : () => onReview(speciesKey)} big={big} />}
+        </Zoomable>
+      </section>
+      {list.length > 0 && (
+        <section className="card mb-4 divide-y divide-line !py-1">
+          {list.map((p) => (
+            <div key={p.id} className={`flex items-baseline gap-2 py-2 ${p.active === false ? 'opacity-50' : ''}`}>
+              <span className="min-w-0 flex-1 font-semibold">{p.label}</span>
+              {p.active !== false && inRange(p.from, p.to, now) && <span className="text-xs font-semibold text-warn">jetzt</span>}
+              {p.active === false && <span className="text-xs text-ink-dim">aus</span>}
+              <UncheckedMark status={p.status} own={p.own} />
+              <span className="shrink-0 text-sm text-ink-dim">
+                {fmtMonthDay(p.from)} – {fmtMonthDay(p.to)}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+      <p className="mb-6 text-sm text-ink-dim">
+        Zeiträume sind Richtwerte und werden im Tagebuch und im Assistenten als jagdliche Phase vorgeschlagen. Jagd- und Schonzeiten stehen im
+        Reiter „Jagdzeiten“.
+      </p>
+    </>
+  )
+}
+
+/** Unterseite: Phasen einer Wildart prüfen und bearbeiten */
+function PhaseReview({ speciesId }: { speciesId: string | null }) {
+  const calendar = useCalendar()
+  const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState<CalendarPhase | null>(null)
+  if (!calendar) return <p className="text-ink-dim">Lade…</p>
+  const list = calendar.filter((p) => p.speciesId === speciesId)
+  return (
+    <>
+      <p className="mb-4 rounded-xl border border-line bg-panel p-3 text-sm text-ink-dim">
+        Der Kalender schlägt im Tagebuch und im Assistenten die <b className="text-ink">jagdliche Phase</b> vor. Zeiträume sind Richtwerte – pass
+        sie an dein Revier an. Ausgeschaltete Phasen werden nicht vorgeschlagen.
+      </p>
+      <section className="card mb-4">
+        <Zoomable title="Jahreskalender">{(big) => <YearBar rows={list} onPick={big ? undefined : setEditing} big={big} />}</Zoomable>
       </section>
       <div className="grid gap-3 pb-3">
         {list.map((p) =>
@@ -401,6 +516,24 @@ function CalendarTab({ speciesKey, onPickSpecies, scope }: { speciesKey: string;
         </button>
       )}
     </>
+  )
+}
+
+/** Unterseite „Prüfen und bearbeiten“ (eigene Route, Zurück-Knopf und Wischen zurück funktionieren) */
+function ReviewPage({ kind, speciesKey, scope }: { kind: 'wissen' | 'kalender'; speciesKey: string; scope: Scope }) {
+  const names = useSpeciesNames()
+  const speciesId = sid(speciesKey)
+  const name = speciesId ? (names.get(speciesId) ?? speciesId) : 'Allgemein'
+  const back = () => navigate('wissen', kind, speciesKey, scope)
+  return (
+    <div className="h-full overflow-y-auto p-4 pt-safe">
+      <button className="btn mb-3 !min-h-11 !px-3 !text-base" onClick={back}>
+        <ChevronLeft className="size-5" /> Zurück
+      </button>
+      <h1 className="text-2xl font-bold">{kind === 'kalender' ? `Kalender ${name}` : `Wissen ${name}`}</h1>
+      <p className="mb-4 text-ink-dim">Prüfen und bearbeiten</p>
+      {kind === 'kalender' ? <PhaseReview speciesId={speciesId} /> : <KnowledgeReview speciesId={speciesId} />}
+    </div>
   )
 }
 
@@ -596,32 +729,48 @@ function SeasonsTab() {
         <section key={key} className="card mb-3">
           <h2 className="mb-2 text-lg font-bold">{name}</h2>
           <div className="grid gap-2">
-            {list.map((x) => {
-              const open = seasonOpen(x, now)
-              const hint = noteWithoutSource(x.note)
-              // Quelle der Vorlage steht oben einmal – nur abweichende Quellen je Zeile zeigen
-              const src = x.note?.includes('Quelle:') && !(landDef && x.note.includes(landSource(landDef))) ? x.note.slice(x.note.indexOf('Quelle:')) : ''
+            {byLabel(list).map(([label, rows]) => {
+              // Mehrere Zeiträume einer Klasse (z. B. Schmalrehe 01.04.–15.05. und 01.09.–31.01.) = EIN Feld;
+              // grün, sobald einer der Zeiträume heute offen ist
+              const open = rows.some((x) => seasonOpen(x, now))
+              const closed = rows.every((x) => x.closed)
               return (
-                <button
-                  key={x.id}
-                  className="flex items-center gap-3 rounded-xl border border-line bg-panel-2 p-3 text-left"
-                  onClick={() => {
-                    setIsNew(false)
-                    setEditing(x)
-                  }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{x.label || name}</p>
-                    <p className="text-ink-dim">
-                      {x.closed ? 'keine Jagdzeit' : allYear(x.from, x.to) ? 'ganzjährig' : `${fmtMonthDay(x.from)} – ${fmtMonthDay(x.to)}`}
-                    </p>
-                    {hint && <p className="text-sm text-ink-dim">{hint}</p>}
-                    {src && <p className="text-xs text-ink-dim/80">{src}</p>}
+                <div key={label} className={`rounded-xl border bg-panel-2 p-3 ${open ? 'border-good/50' : 'border-line'}`}>
+                  <div className="mb-1 flex items-center gap-2">
+                    <p className="min-w-0 flex-1 font-semibold">{label || name}</p>
+                    <span className={`badge shrink-0 ${open ? 'border-good/60 text-good' : 'border-warn/60 text-warn'}`}>
+                      {open ? 'heute Jagdzeit' : closed ? 'geschont' : 'heute Schonzeit'}
+                    </span>
                   </div>
-                  <span className={`badge shrink-0 ${open ? 'border-good/60 text-good' : 'border-warn/60 text-warn'}`}>
-                    {open ? 'heute Jagdzeit' : x.closed ? 'geschont' : 'heute Schonzeit'}
-                  </span>
-                </button>
+                  {rows.map((x) => {
+                    const hint = noteWithoutSource(x.note)
+                    // Quelle der Vorlage steht oben einmal – nur abweichende Quellen je Zeile zeigen
+                    const src =
+                      x.note?.includes('Quelle:') && !(landDef && x.note.includes(landSource(landDef))) ? x.note.slice(x.note.indexOf('Quelle:')) : ''
+                    const rowOpen = seasonOpen(x, now)
+                    return (
+                      <button
+                        key={x.id}
+                        className="flex w-full items-start gap-2 rounded-lg py-1 text-left"
+                        onClick={() => {
+                          setIsNew(false)
+                          setEditing(x)
+                        }}
+                        aria-label={`${label || name} bearbeiten`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className={rowOpen ? 'text-good' : 'text-ink-dim'}>
+                            {x.closed ? 'keine Jagdzeit' : allYear(x.from, x.to) ? 'ganzjährig' : `${fmtMonthDay(x.from)} – ${fmtMonthDay(x.to)}`}
+                            {rows.length > 1 && rowOpen && ' · läuft'}
+                          </p>
+                          {hint && <p className="text-sm text-ink-dim">{hint}</p>}
+                          {src && <p className="text-xs text-ink-dim/80">{src}</p>}
+                        </div>
+                        <Pencil className="mt-1 size-4 shrink-0 text-ink-dim" />
+                      </button>
+                    )
+                  })}
+                </div>
               )
             })}
           </div>
@@ -629,6 +778,13 @@ function SeasonsTab() {
       ))}
     </>
   )
+}
+
+/** Zeilen nach Klasse (label) bündeln, Reihenfolge bleibt */
+function byLabel(list: Season[]): [string, Season[]][] {
+  const m = new Map<string, Season[]>()
+  for (const x of list) m.set(x.label, [...(m.get(x.label) ?? []), x])
+  return [...m.entries()]
 }
 
 function SeasonEditor({ season, isNew, onDone }: { season: Season; isNew: boolean; onDone: () => void }) {

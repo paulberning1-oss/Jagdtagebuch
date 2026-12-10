@@ -69,6 +69,10 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   darunter alle Arten. Auswahl in `meineWildarten.ids` (Filter, `useMySpeciesIds`). Wissen/Kalender: Umschalter „Meine Wildarten“ /
   „Alle Wildarten“ (`useSpeciesScope`), Kalender-Phasen für alle Katalog-Arten in `DEFAULT_PHASES` (ungeprüft). `useSpeciesNames` kennt alle
   Katalog-Namen; ob eine Art in der eigenen Liste steht, nie über `names.has` prüfen, sondern über `useSpecies()`.
+  **Prüfen/Bearbeiten auf Unterseite** (Wunsch des Nutzers: keine großen Prüf-Knöpfe an jedem Abschnitt): Wissen und Kalender zeigen nur
+  Lese-Ansicht (kleines „ungeprüft“) + EINEN Knopf „Prüfen und bearbeiten“ → Route `#/wissen/pruefen/<wissen|kalender>/<wildart>/<mine|alle>`
+  (`ReviewPage` mit Zurück). Neue Listen genauso aufbauen. Jagdzeiten-Reiter: mehrere Zeiträume einer Klasse = EIN Feld (`byLabel`),
+  grün „heute Jagdzeit“, sobald einer der Zeiträume offen ist.
 - [x] 6 KI-Grundlage: Supabase Edge Function ruft Claude (offizielles Anthropic-SDK) auf; API-Schlüssel NUR als Supabase-Secret,
   nie im Frontend/Repo; nur eingeloggte Nutzer; Tageslimit (einstellbar, Start 30/Tag); Modellname als Konfiguration;
   einmalige, deutliche Datenschutz-Zustimmung in der App (Revier-/Tagebuchdaten gehen an die Anthropic API);
