@@ -1,7 +1,7 @@
 // Jagdwissen: je Wildart Verhaltenswissen + Jahreskalender, bearbeitbarer Jagdkalender,
 // eigene Jagd-/Schonzeiten (nur vom Nutzer gepflegt), Reiter „Aktuell“ (was ist heute frei, was läuft).
 // Route: #/wissen[/<reiter>[/<wildart>]] – eigener Knopf „Aktuell“ in der unteren Leiste.
-import { Check, Pencil, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
+import { Check, ListChecks, Pencil, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ask } from '../components/ConfirmDialog'
 import { SpeechTextarea } from '../components/SpeechTextarea'
@@ -21,14 +21,15 @@ import {
   type Season,
 } from '../domain/knowledge'
 import { useSpecies } from '../journal/hooks'
-import { saveCalendarPhase, saveKnowledge, saveSeason, useCalendar, useKnowledge, useSeasons, useSpeciesNames } from '../knowledge/hooks'
+import { saveCalendarPhase, saveKnowledge, saveSeason, useCalendar, useKnowledge, useMySpeciesIds, useSeasons, useSpeciesNames, useSpeciesScope } from '../knowledge/hooks'
+import { WildartenWahl } from '../knowledge/WildartenWahl'
 import { MonthDayInput } from '../knowledge/MonthDayInput'
 import { CurrentTab } from '../knowledge/CurrentTab'
 import { LandImport } from '../knowledge/LandImport'
 import { useSetting } from '../db/settings'
 import { LAND_BY_CODE, landSource } from '../domain/jagdzeiten/build'
 import { YearBar } from '../knowledge/YearBar'
-import { Zoomable } from '../components/Zoomable'
+import { Overlay, Zoomable } from '../components/Zoomable'
 import { newId } from '../lib/id'
 import { fmtDate } from '../lib/time'
 
@@ -50,6 +51,8 @@ const TRASH_NOTE = 'Wiederherstellbar unter „Mehr → Zuletzt gelöscht“.'
 export default function KnowledgePage({ parts }: { parts: string[] }) {
   const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === parts[0]) ? (parts[0] as Tab) : 'aktuell')
   const [species, setSpecies] = useState<string>(parts[1] ?? 'rehwild')
+  // Leiste in Wissen/Kalender: „Meine Wildarten“ oder „Alle Wildarten“
+  const [scope, setScope] = useState<'mine' | 'alle'>('mine')
 
   return (
     <div className="h-full overflow-y-auto p-4 pt-safe">
@@ -69,32 +72,66 @@ export default function KnowledgePage({ parts }: { parts: string[] }) {
           }}
         />
       )}
-      {(tab === 'wissen' || tab === 'kalender') && <SpeciesChips value={species} onChange={setSpecies} withAll={tab === 'kalender'} />}
+      {(tab === 'wissen' || tab === 'kalender') && (
+        <SpeciesChips value={species} onChange={setSpecies} withAll={tab === 'kalender'} scope={scope} onScope={setScope} />
+      )}
       {tab === 'wissen' && <KnowledgeTab speciesKey={species === ALLE ? 'rehwild' : species} onCalendar={() => setTab('kalender')} />}
-      {tab === 'kalender' && <CalendarTab speciesKey={species} onPickSpecies={setSpecies} />}
+      {tab === 'kalender' && <CalendarTab speciesKey={species} onPickSpecies={setSpecies} scope={scope} />}
       {tab === 'jagdzeiten' && <SeasonsTab />}
     </div>
   )
 }
 
-function SpeciesChips({ value, onChange, withAll }: { value: string; onChange: (v: string) => void; withAll: boolean }) {
-  const species = useSpecies()
+function SpeciesChips({
+  value,
+  onChange,
+  withAll,
+  scope,
+  onScope,
+}: {
+  value: string
+  onChange: (v: string) => void
+  withAll: boolean
+  scope: 'mine' | 'alle'
+  onScope: (s: 'mine' | 'alle') => void
+}) {
+  const species = useSpeciesScope(scope)
+  const [picking, setPicking] = useState(false)
   return (
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 whitespace-nowrap [&>*]:shrink-0">
-      {withAll && (
-        <Chip active={value === ALLE} onClick={() => onChange(ALLE)}>
-          Alle
-        </Chip>
+    <>
+      {/* Umschalter: nur meine Wildarten oder alle jagdbaren Arten; „Auswählen“ öffnet die Auswahl */}
+      <div className="mb-2 grid grid-cols-3 gap-2">
+        <button className={`btn !min-h-11 !px-1 !text-sm ${scope === 'mine' ? 'btn-primary' : ''}`} onClick={() => onScope('mine')}>
+          Meine Wildarten
+        </button>
+        <button className={`btn !min-h-11 !px-1 !text-sm ${scope === 'alle' ? 'btn-primary' : ''}`} onClick={() => onScope('alle')}>
+          Alle Wildarten
+        </button>
+        <button className="btn !min-h-11 !px-1 !text-sm" onClick={() => setPicking(true)}>
+          <ListChecks className="size-5" /> Auswählen
+        </button>
+      </div>
+      {picking && (
+        <Overlay title="Meine Wildarten auswählen" onClose={() => setPicking(false)}>
+          <WildartenWahl startStep={2} onDone={() => (setPicking(false), onScope('mine'))} />
+        </Overlay>
       )}
-      <Chip active={value === ALLG} onClick={() => onChange(ALLG)}>
-        Allgemein
-      </Chip>
-      {species.map((s) => (
-        <Chip key={s.id} active={value === s.id} onClick={() => onChange(s.id)}>
-          {s.name}
+      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 whitespace-nowrap [&>*]:shrink-0">
+        {withAll && (
+          <Chip active={value === ALLE} onClick={() => onChange(ALLE)}>
+            Übersicht
+          </Chip>
+        )}
+        <Chip active={value === ALLG} onClick={() => onChange(ALLG)}>
+          Allgemein
         </Chip>
-      ))}
-    </div>
+        {species.map((s) => (
+          <Chip key={s.id} active={value === s.id} onClick={() => onChange(s.id)}>
+            {s.name}
+          </Chip>
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -291,10 +328,10 @@ function KnowledgeCard({ entry, isNew = false, onDone }: { entry: KnowledgeEntry
 
 // ---------- Kalender ----------
 
-function CalendarTab({ speciesKey, onPickSpecies }: { speciesKey: string; onPickSpecies: (k: string) => void }) {
+function CalendarTab({ speciesKey, onPickSpecies, scope }: { speciesKey: string; onPickSpecies: (k: string) => void; scope: 'mine' | 'alle' }) {
   const calendar = useCalendar()
   const names = useSpeciesNames()
-  const species = useSpecies()
+  const species = useSpeciesScope(scope)
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState<CalendarPhase | null>(null)
 
@@ -474,18 +511,22 @@ function SeasonsTab() {
   const [editing, setEditing] = useState<Season | null>(null)
   const [isNew, setIsNew] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const mine = useMySpeciesIds()
   const land = useSetting('revierLand')
   const landDef = land ? LAND_BY_CODE.get(land) : undefined
   const now = Date.now()
 
   if (!seasons) return <p className="text-ink-dim">Lade…</p>
-  const groups = species.map((s) => ({ key: s.id, name: s.name, list: seasons.filter((x) => x.speciesId === s.id) })).filter((g) => g.list.length)
-  // Weitere Arten (nicht in der Wildarten-Liste, z. B. Steinmarder) bzw. inzwischen gelöschte Wildarten
-  const otherIds = [...new Set(seasons.filter((x) => !names.has(x.speciesId)).map((x) => x.speciesId))]
-  const others = otherIds.map((id) => {
+  // Alle Arten der Tabelle: erst in Reihenfolge der Wildarten-Liste, dann weitere (z. B. Steinmarder) bzw. gelöschte
+  const allIds = [...new Set([...species.map((s) => s.id), ...seasons.map((x) => x.speciesId)])].filter((id) => seasons.some((x) => x.speciesId === id))
+  const all = allIds.map((id) => {
     const list = seasons.filter((x) => x.speciesId === id)
-    return { key: id, name: list.find((x) => x.name)?.name ?? 'Gelöschte Wildart', list }
+    return { key: id, name: names.get(id) ?? list.find((x) => x.name)?.name ?? 'Gelöschte Wildart', list }
   })
+  // „Meine Wildarten“ (Auswahl) zuerst, der Rest auf Wunsch
+  const groups = all.filter((g) => mine.has(g.key))
+  const others = all.filter((g) => !mine.has(g.key))
 
   const startNew = () => {
     setIsNew(true)
@@ -536,10 +577,20 @@ function SeasonsTab() {
 
       {!seasons.length && !editing && <p className="text-ink-dim">Noch keine Jagdzeiten eingetragen.</p>}
       {seasons.length > 0 && <p className="mb-2 text-sm text-ink-dim">Stand heute, {fmtDate(new Date(now))}:</p>}
-      {others.length > 0 && groups.length > 0 && (
-        <button className="btn mb-3 w-full" onClick={() => setShowOthers((v) => !v)}>
-          {showOthers ? 'Nur meine Wildarten zeigen' : `Alle anderen Arten zeigen (${others.length})`}
-        </button>
+      {seasons.length > 0 && (
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <button className="btn !text-base" onClick={() => setPicking(true)}>
+            <ListChecks className="size-5" /> Meine Wildarten auswählen
+          </button>
+          <button className="btn !text-base" disabled={!others.length || !groups.length} onClick={() => setShowOthers((v) => !v)}>
+            {showOthers ? 'Nur meine zeigen' : `Alle Arten zeigen (+${others.length})`}
+          </button>
+        </div>
+      )}
+      {picking && (
+        <Overlay title="Meine Wildarten auswählen" onClose={() => setPicking(false)}>
+          <WildartenWahl startStep={2} onDone={() => (setPicking(false), setShowOthers(false))} />
+        </Overlay>
       )}
       {[...groups, ...(showOthers || !groups.length ? others : [])].map(({ key, name, list }) => (
         <section key={key} className="card mb-3">
@@ -586,7 +637,7 @@ function SeasonEditor({ season, isNew, onDone }: { season: Season; isNew: boolea
   const names = useSpeciesNames()
   const [d, setD] = useState(season)
   const set = (patch: Partial<Season>) => setD((x) => ({ ...x, ...patch }))
-  const isOther = !names.has(d.speciesId)
+  const isOther = !species.some((s) => s.id === d.speciesId)
   const displayName = names.get(season.speciesId) ?? season.name ?? season.speciesId
 
   const save = async () => {

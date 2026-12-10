@@ -23,6 +23,18 @@ export async function usedSpecies(): Promise<{ own: Set<string>; any: Set<string
   return { own, any }
 }
 
+/** Wie oft kommt jede Wildart in eigenen Einträgen vor (Sichtungen, Zielwildart/Erlegung im Tagebuch)? Ohne Testdaten. */
+export async function speciesCounts(): Promise<Map<string, number>> {
+  const n = new Map<string, number>()
+  const add = (id: string) => n.set(id, (n.get(id) ?? 0) + 1)
+  for (const s of await db.sightings.toArray()) if (!s.demo) add(s.speciesId)
+  for (const h of await db.hunts.toArray()) {
+    if (h.demo) continue
+    for (const id of new Set([...(h.targetSpecies ?? []), ...(h.kills ?? []).map((k) => k.speciesId)])) add(id)
+  }
+  return n
+}
+
 export interface WahlResult {
   added: number
   trashed: number
@@ -57,7 +69,7 @@ export async function applyWildartenWahl(land: string, selected: string[], now =
   if (gone.length) await trashSpeciesList(gone, now)
 
   await setSetting('revierLand', land)
-  await setSetting('meineWildarten', { at: now })
+  await setSetting('meineWildarten', { at: now, ids: [...selected] })
   return { added: fresh.length, trashed: gone.length, kept: kept.map((s) => s.name) }
 }
 

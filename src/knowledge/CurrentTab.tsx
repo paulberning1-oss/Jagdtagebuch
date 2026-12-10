@@ -1,6 +1,6 @@
 // Reiter „Aktuell“: Was ist zum gewählten Tag (Standard: heute) bejagbar, was läuft gerade im Jahreslauf,
 // was steht in den nächsten 30 Tagen an. Jagdzeiten NUR aus der eigenen Tabelle.
-import { CalendarClock, ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import { CalendarClock, ChevronLeft, ChevronRight, Info, ListChecks } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chip } from '../components/ui'
 import {
@@ -17,7 +17,9 @@ import { phaseLabel } from '../domain/phases'
 import { speciesColor } from '../domain/species'
 import { useSpecies } from '../journal/hooks'
 import { berlinParts, fromBerlinLocal } from '../lib/time'
-import { useCalendar, useSeasons, useSpeciesNames } from './hooks'
+import { useCalendar, useMySpeciesIds, useSeasons, useSpeciesNames } from './hooks'
+import { Overlay } from '../components/Zoomable'
+import { WildartenWahl } from './WildartenWahl'
 import { useSetting } from '../db/settings'
 import { LandImport } from './LandImport'
 import { LAND_BY_CODE } from '../domain/jagdzeiten/build'
@@ -47,6 +49,8 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
   const land = useSetting('revierLand')
   const landDef = land ? LAND_BY_CODE.get(land) : undefined
   const [mineChoice, setOnlyMine] = useState<boolean | null>(null)
+  const [picking, setPicking] = useState(false)
+  const mine = useMySpeciesIds()
   // Nach der Umfrage „Meine Wildarten“ standardmäßig nur die eigenen Arten
   const onlyMine = mineChoice ?? !!wahl
   const today = Date.now()
@@ -62,13 +66,13 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
 
   const overview = useMemo(() => {
     const all = seasonOverview(seasons ?? [], time, names, species.map((s) => s.id))
-    return onlyMine ? all.filter((s) => speciesById.has(s.speciesId)) : all
-  }, [seasons, time, names, species, onlyMine, speciesById])
+    return onlyMine ? all.filter((s) => mine.has(s.speciesId)) : all
+  }, [seasons, time, names, species, onlyMine, mine])
 
   // Phasen: allgemeine immer, wildartbezogene bei „Meine Wildarten“ nur für eigene Arten
   const phases = useMemo(
-    () => (calendar ?? []).filter((x) => x.active !== false && (!onlyMine || !x.speciesId || speciesById.has(x.speciesId))),
-    [calendar, onlyMine, speciesById],
+    () => (calendar ?? []).filter((x) => x.active !== false && (!onlyMine || !x.speciesId || mine.has(x.speciesId))),
+    [calendar, onlyMine, mine],
   )
   const phasesNow = useMemo(() => phases.filter((x) => inRange(x.from, x.to, time)), [phases, time])
 
@@ -93,7 +97,6 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
   const open = overview.filter((s) => s.anyOpen)
   const shut = overview.filter((s) => !s.anyOpen && s.classes.some((c) => !c.closed))
   const never = overview.filter((s) => s.classes.every((c) => c.closed))
-  const hasOther = seasons.some((s) => !speciesById.has(s.speciesId))
 
   // Monatsleiste: ab dem laufenden Monat 12 Monate nach vorn (zum Vorausplanen)
   const now = berlinParts(new Date(today))
@@ -161,15 +164,27 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
         </section>
       ) : (
         <>
-          {hasOther && (
-            <div className="mb-3 flex gap-2">
-              <Chip active={!onlyMine} onClick={() => setOnlyMine(false)}>
-                Alle Arten
-              </Chip>
-              <Chip active={onlyMine} onClick={() => setOnlyMine(true)}>
-                Meine Wildarten
-              </Chip>
-            </div>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Chip active={!onlyMine} onClick={() => setOnlyMine(false)}>
+              Alle Arten
+            </Chip>
+            <Chip active={onlyMine} onClick={() => setOnlyMine(true)}>
+              Meine Wildarten ({mine.size})
+            </Chip>
+            <button className="btn !min-h-12 !px-4 !text-base" onClick={() => setPicking(true)}>
+              <ListChecks className="size-5" /> Auswählen
+            </button>
+          </div>
+          {picking && (
+            <Overlay title="Meine Wildarten auswählen" onClose={() => setPicking(false)}>
+              <WildartenWahl
+                startStep={2}
+                onDone={() => {
+                  setPicking(false)
+                  setOnlyMine(true)
+                }}
+              />
+            </Overlay>
           )}
 
           <SectionTitle color="text-good">Jagdzeit – frei ({open.length})</SectionTitle>

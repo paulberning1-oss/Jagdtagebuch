@@ -64,6 +64,11 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   Schritt 2 Arten nach Oberbegriffen, nichts vorausgewählt außer in eigenen Einträgen verwendeten/selbst angelegten. Settings
   `revierLand`, `meineWildarten` (synchronisiert). Gewählte Katalog-Arten kommen in `species` (Kennung = Katalog-Kennung),
   nicht gewählte unbenutzte → Papierkorb. „Aktuell“ und „Jagdzeiten“ zeigen danach standardmäßig nur eigene Arten.
+  **„Meine Wildarten“ ist überall wählbar** (Wunsch des Nutzers): Knopf „Auswählen“ in Aktuell, Wissen, Kalender und Jagdzeiten öffnet
+  `WildartenWahl startStep={2}` im Vollbild (`Overlay` aus `Zoomable.tsx`) – oben „Am häufigsten bei dir“ (`speciesCounts`, ohne Testdaten),
+  darunter alle Arten. Auswahl in `meineWildarten.ids` (Filter, `useMySpeciesIds`). Wissen/Kalender: Umschalter „Meine Wildarten“ /
+  „Alle Wildarten“ (`useSpeciesScope`), Kalender-Phasen für alle Katalog-Arten in `DEFAULT_PHASES` (ungeprüft). `useSpeciesNames` kennt alle
+  Katalog-Namen; ob eine Art in der eigenen Liste steht, nie über `names.has` prüfen, sondern über `useSpecies()`.
 - [x] 6 KI-Grundlage: Supabase Edge Function ruft Claude (offizielles Anthropic-SDK) auf; API-Schlüssel NUR als Supabase-Secret,
   nie im Frontend/Repo; nur eingeloggte Nutzer; Tageslimit (einstellbar, Start 30/Tag); Modellname als Konfiguration;
   einmalige, deutliche Datenschutz-Zustimmung in der App (Revier-/Tagebuchdaten gehen an die Anthropic API);

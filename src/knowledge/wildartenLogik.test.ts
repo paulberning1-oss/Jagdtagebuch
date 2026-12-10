@@ -21,7 +21,7 @@ describe('Umfrage „Meine Wildarten“', () => {
     expect(await db.trash.count()).toBe(r.trashed)
     expect(r.trashed).toBe(7)
     expect(await getSetting('revierLand')).toBe('ni')
-    expect(await getSetting('meineWildarten')).toEqual({ at: 1000 })
+    expect(await getSetting('meineWildarten')).toEqual({ at: 1000, ids: ['rehwild', 'schwarzwild', 'steinmarder'] })
   })
 
   it('übernimmt die Jagdzeiten und ersetzt eine alte Vorlage über den Papierkorb', async () => {

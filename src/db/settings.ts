@@ -35,8 +35,8 @@ export interface Settings {
   kiDemo: boolean
   /** Bundesland des Reviers (Kürzel, z. B. 'ni') – für die Jagdzeiten-Vorlage (je Konto) */
   revierLand: string | null
-  /** Umfrage „Meine Wildarten“ erledigt (je Konto); null = noch nicht gewählt */
-  meineWildarten: { at: number } | null
+  /** Auswahl „Meine Wildarten“ (je Konto); null = noch nicht gewählt. `ids` = gewählte Arten (Filter in Aktuell/Jagdzeiten) */
+  meineWildarten: { at: number; ids?: string[] } | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
