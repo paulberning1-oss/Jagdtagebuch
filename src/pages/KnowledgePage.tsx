@@ -28,6 +28,7 @@ import { LandImport } from '../knowledge/LandImport'
 import { useSetting } from '../db/settings'
 import { LAND_BY_CODE, landSource } from '../domain/jagdzeiten/build'
 import { YearBar } from '../knowledge/YearBar'
+import { Zoomable } from '../components/Zoomable'
 import { newId } from '../lib/id'
 import { fmtDate } from '../lib/time'
 
@@ -144,13 +145,16 @@ function KnowledgeTab({ speciesKey, onCalendar }: { speciesKey: string; onCalend
       </p>
 
       <section className="card mb-4">
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="flex-1 text-lg font-bold">Jahreskalender {name}</h2>
-          <button className="btn !min-h-11 !px-3 !text-base" onClick={onCalendar}>
-            <Pencil className="size-5" /> Bearbeiten
-          </button>
-        </div>
-        <YearBar rows={phases} onPick={onCalendar} />
+        <Zoomable
+          title={`Jahreskalender ${name}`}
+          action={
+            <button className="btn !min-h-11 shrink-0 !px-3 !text-base" onClick={onCalendar} aria-label="Bearbeiten">
+              <Pencil className="size-5" />
+            </button>
+          }
+        >
+          {(big) => <YearBar rows={phases} onPick={big ? undefined : onCalendar} big={big} />}
+        </Zoomable>
       </section>
 
       <div className="mb-2 flex items-center gap-2">
@@ -316,11 +320,16 @@ function CalendarTab({ speciesKey, onPickSpecies }: { speciesKey: string; onPick
         {intro}
         {groups.map(({ key, name, list }) => (
           <section key={key} className="card mb-3">
-            <button className="mb-2 flex w-full items-center text-left" onClick={() => onPickSpecies(key)}>
-              <h2 className="flex-1 text-lg font-bold">{name}</h2>
-              <span className="text-sm text-accent">Bearbeiten ›</span>
-            </button>
-            <YearBar rows={list} onPick={() => onPickSpecies(key)} />
+            <Zoomable
+              title={name}
+              action={
+                <button className="btn !min-h-11 shrink-0 !px-3 !text-base" onClick={() => onPickSpecies(key)} aria-label={`${name} bearbeiten`}>
+                  <Pencil className="size-5" />
+                </button>
+              }
+            >
+              {(big) => <YearBar rows={list} onPick={big ? undefined : () => onPickSpecies(key)} big={big} />}
+            </Zoomable>
           </section>
         ))}
       </>
@@ -334,8 +343,7 @@ function CalendarTab({ speciesKey, onPickSpecies }: { speciesKey: string; onPick
     <>
       {intro}
       <section className="card mb-4">
-        <h2 className="mb-2 text-lg font-bold">Jahreskalender {name}</h2>
-        <YearBar rows={list} onPick={setEditing} />
+        <Zoomable title={`Jahreskalender ${name}`}>{(big) => <YearBar rows={list} onPick={big ? undefined : setEditing} big={big} />}</Zoomable>
       </section>
       <div className="grid gap-3 pb-3">
         {list.map((p) =>

@@ -223,6 +223,10 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   Mehrere Zeiträume einer Klasse = mehrere Zeilen mit gleichem `label`. Zeile = Zeitraum, in dem bejagt werden darf; außerhalb „Schonzeit laut
   deiner Tabelle“. Anzeige immer mit Hinweis „nur aus deiner Tabelle – maßgeblich ist das Landesjagdrecht“.
   Die KI (Schritt 7/8) bekommt nur geprüftes Wissen (ungeprüftes nur auf Wunsch, gekennzeichnet) und Jagdzeiten nur aus `seasons`.
+- **Kalender/Übersichten vergrößerbar** (Wunsch des Nutzers, gilt allgemein): `src/components/Zoomable.tsx` – Knopf „Groß“ öffnet
+  Vollbild mit „Schließen“ (auch Escape); Inhalt bekommt `big` (z. B. `YearBar big`: Name über dem Balken, Zeitraum, Monatsnamen).
+  Neue Kalender/Diagramme immer so einbauen. Allgemeiner Jahreskalender (`DEFAULT_PHASES`, `speciesId: null`) mit Aussaat, Ernte,
+  Mahd, Kitzrettung, Brut- und Setzzeit, Holzeinschlag, Bewegungsjagden (Richtwerte Tiefland, ungeprüft).
 - **Rückfragen nie mit `window.confirm()`**, sondern `await ask('…', { ok, cancel, danger })` aus `src/components/ConfirmDialog.tsx`
   (`ConfirmHost` in `App.tsx`). Grund: manche Umgebungen (Vorschau-Fenster der Claude-App, In-App-Browser) beantworten
   `confirm()` sofort mit „Nein“ → Löschen tat nichts. Lösch-/Verwerfen-Fragen bekommen automatisch einen roten „Löschen“-Knopf.

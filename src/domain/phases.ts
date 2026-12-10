@@ -54,11 +54,35 @@ export const DEFAULT_PHASES: PhaseDef[] = [
   { speciesId: 'wildgaense', label: 'Zugzeit', from: '10-01', to: '02-28' },
   { speciesId: 'wildenten', label: 'Brutzeit', from: '03-15', to: '06-30' },
   { speciesId: 'wildenten', label: 'Mauser (Erpel flugunfähig)', from: '06-15', to: '08-15' },
-  // Allgemein (Landwirtschaft)
-  { speciesId: null, label: 'Getreideernte', from: '07-15', to: '08-31' },
-  { speciesId: null, label: 'Maisernte', from: '09-15', to: '10-31' },
-  { speciesId: null, label: 'Rapsaussaat', from: '08-15', to: '09-10' },
+  // Allgemein (Landwirtschaft) – Richtwerte für flaches Tiefland (z. B. Niedersachsen), je nach Jahr/Region ± 2–3 Wochen
+  // Frühjahr
+  { speciesId: null, label: 'Gülle/Dünger auf Acker und Grünland', from: '02-01', to: '04-30' },
+  { speciesId: null, label: 'Sommergetreide-Aussaat', from: '03-01', to: '04-15' },
+  { speciesId: null, label: 'Zuckerrüben-Aussaat', from: '03-20', to: '04-25' },
+  { speciesId: null, label: 'Kartoffeln legen', from: '04-01', to: '05-10' },
+  { speciesId: null, label: 'Rapsblüte', from: '04-15', to: '05-20' },
+  { speciesId: null, label: 'Maisaussaat (Maislegen)', from: '04-20', to: '05-20' },
+  { speciesId: null, label: 'Wildacker-Aussaat', from: '04-15', to: '06-15' },
+  // Sommer
   { speciesId: null, label: 'Erster Grünlandschnitt (Mahd)', from: '05-01', to: '06-10' },
+  { speciesId: null, label: 'Kitzrettung vor der Mahd', from: '05-01', to: '06-20' },
+  { speciesId: null, label: 'Weitere Grünlandschnitte', from: '06-15', to: '09-30' },
+  { speciesId: null, label: 'Mais hoch (Deckung bis zur Ernte)', from: '07-01', to: '10-31' },
+  { speciesId: null, label: 'Wintergersten-Ernte', from: '06-25', to: '07-20' },
+  { speciesId: null, label: 'Rapsernte', from: '07-05', to: '08-05' },
+  { speciesId: null, label: 'Getreideernte', from: '07-15', to: '08-31' },
+  { speciesId: null, label: 'Stoppelumbruch / Zwischenfrucht-Aussaat', from: '08-01', to: '09-15' },
+  // Herbst
+  { speciesId: null, label: 'Rapsaussaat', from: '08-15', to: '09-10' },
+  { speciesId: null, label: 'Kartoffelernte', from: '08-20', to: '10-31' },
+  { speciesId: null, label: 'Maisernte', from: '09-15', to: '10-31' },
+  { speciesId: null, label: 'Zuckerrüben-Rodung', from: '09-15', to: '12-15' },
+  { speciesId: null, label: 'Wintergetreide-Aussaat', from: '09-20', to: '11-15' },
+  { speciesId: null, label: 'Körnermais-Ernte', from: '10-10', to: '11-30' },
+  // Wald und Revier
+  { speciesId: null, label: 'Brut- und Setzzeit (Hunde an die Leine, Ruhe)', from: '04-01', to: '07-15' },
+  { speciesId: null, label: 'Holzeinschlag im Wald (Unruhe)', from: '10-01', to: '03-15' },
+  { speciesId: null, label: 'Bewegungsjagden (Drückjagden)', from: '10-15', to: '01-31' },
 ]
 
 const SPECIES_NAMES: Record<string, string> = {
