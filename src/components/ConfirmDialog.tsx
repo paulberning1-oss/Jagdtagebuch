@@ -60,9 +60,11 @@ export function ConfirmHost() {
       <div className="pb-safe w-full max-w-md rounded-2xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
         <p className="mb-4 whitespace-pre-line text-lg">{cur.text}</p>
         <div className="flex gap-2">
-          <button className="btn flex-1" onClick={() => answer(false)} autoFocus>
-            {cur.cancel}
-          </button>
+          {cur.cancel && (
+            <button className="btn flex-1" onClick={() => answer(false)} autoFocus>
+              {cur.cancel}
+            </button>
+          )}
           <button className={`btn flex-1 ${cur.danger ? 'btn-danger' : 'btn-primary'}`} onClick={() => answer(true)}>
             {cur.ok}
           </button>

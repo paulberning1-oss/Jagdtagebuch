@@ -23,9 +23,10 @@ import {
 import { useSpecies } from '../journal/hooks'
 import { saveCalendarPhase, saveKnowledge, saveSeason, useCalendar, useKnowledge, useSeasons, useSpeciesNames } from '../knowledge/hooks'
 import { MonthDayInput } from '../knowledge/MonthDayInput'
-import { NDS_SOURCE } from '../domain/seasonsNiedersachsen'
 import { CurrentTab } from '../knowledge/CurrentTab'
-import { NdsImport } from '../knowledge/NdsImport'
+import { LandImport } from '../knowledge/LandImport'
+import { useSetting } from '../db/settings'
+import { LAND_BY_CODE, landSource } from '../domain/jagdzeiten/build'
 import { YearBar } from '../knowledge/YearBar'
 import { newId } from '../lib/id'
 import { fmtDate } from '../lib/time'
@@ -464,6 +465,9 @@ function SeasonsTab() {
   const names = useSpeciesNames()
   const [editing, setEditing] = useState<Season | null>(null)
   const [isNew, setIsNew] = useState(false)
+  const [showOthers, setShowOthers] = useState(false)
+  const land = useSetting('revierLand')
+  const landDef = land ? LAND_BY_CODE.get(land) : undefined
   const now = Date.now()
 
   if (!seasons) return <p className="text-ink-dim">Lade…</p>
@@ -485,8 +489,9 @@ function SeasonsTab() {
       <div className="mb-4 rounded-xl border-2 border-warn/60 bg-panel p-3 text-sm">
         <p className="mb-1 font-bold text-warn">Diese Tabelle pflegst nur du.</p>
         <p className="text-ink-dim">
-          Die KI trägt hier nichts ein und erfindet keine Jagd- oder Schonzeiten. Maßgeblich sind das Bundesjagdgesetz und das Jagdrecht
-          deines Bundeslandes (in Niedersachsen die DVO-NJagdG) – übernimm die Zeiten von dort bzw. aus der Vorlage und prüfe sie.
+          Die KI trägt hier nichts ein und erfindet keine Jagd- oder Schonzeiten. Die Vorlage unten ist aus den amtlichen Verordnungen von
+          Bund und Land abgeschrieben (Stand siehe Quelle). Maßgeblich bleibt das geltende Landesjagdrecht – Allgemeinverfügungen und
+          Einzelfall-Regelungen deiner Jagdbehörde stehen nicht in der Tabelle.
         </p>
         <p className="mt-1 text-ink-dim">
           Eine Zeile = Zeitraum, in dem diese Wildart/Klasse bejagt werden darf. Außerhalb davon zeigt die App „Schonzeit laut deiner
@@ -495,8 +500,15 @@ function SeasonsTab() {
       </div>
 
       <section className="card mb-4">
-        <h2 className="mb-2 text-lg font-bold">Vorlage Niedersachsen</h2>
-        <NdsImport compact />
+        <h2 className="mb-2 text-lg font-bold">Amtliche Jagdzeiten{landDef ? ` – ${landDef.name}` : ''}</h2>
+        <LandImport compact />
+        {landDef && landDef.hinweise.length > 0 && (
+          <ul className="mt-2 list-disc pl-5 text-sm text-ink-dim">
+            {landDef.hinweise.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {editing ? (
@@ -516,7 +528,12 @@ function SeasonsTab() {
 
       {!seasons.length && !editing && <p className="text-ink-dim">Noch keine Jagdzeiten eingetragen.</p>}
       {seasons.length > 0 && <p className="mb-2 text-sm text-ink-dim">Stand heute, {fmtDate(new Date(now))}:</p>}
-      {[...groups, ...others].map(({ key, name, list }) => (
+      {others.length > 0 && groups.length > 0 && (
+        <button className="btn mb-3 w-full" onClick={() => setShowOthers((v) => !v)}>
+          {showOthers ? 'Nur meine Wildarten zeigen' : `Alle anderen Arten zeigen (${others.length})`}
+        </button>
+      )}
+      {[...groups, ...(showOthers || !groups.length ? others : [])].map(({ key, name, list }) => (
         <section key={key} className="card mb-3">
           <h2 className="mb-2 text-lg font-bold">{name}</h2>
           <div className="grid gap-2">
@@ -524,7 +541,7 @@ function SeasonsTab() {
               const open = seasonOpen(x, now)
               const hint = noteWithoutSource(x.note)
               // Quelle der Vorlage steht oben einmal – nur abweichende Quellen je Zeile zeigen
-              const src = x.note?.includes('Quelle:') && !x.note.includes(NDS_SOURCE) ? x.note.slice(x.note.indexOf('Quelle:')) : ''
+              const src = x.note?.includes('Quelle:') && !(landDef && x.note.includes(landSource(landDef))) ? x.note.slice(x.note.indexOf('Quelle:')) : ''
               return (
                 <button
                   key={x.id}

@@ -33,6 +33,10 @@ export interface Settings {
   kiUnverified: boolean
   /** KI bekommt auch Testdaten (Beispielrevier) */
   kiDemo: boolean
+  /** Bundesland des Reviers (Kürzel, z. B. 'ni') – für die Jagdzeiten-Vorlage (je Konto) */
+  revierLand: string | null
+  /** Umfrage „Meine Wildarten“ erledigt (je Konto); null = noch nicht gewählt */
+  meineWildarten: { at: number } | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +54,8 @@ export const DEFAULT_SETTINGS: Settings = {
   kiModel: '',
   kiUnverified: false,
   kiDemo: false,
+  revierLand: null,
+  meineWildarten: null,
 }
 
 export async function getSetting<K extends keyof Settings>(key: K): Promise<Settings[K]> {

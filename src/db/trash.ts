@@ -158,6 +158,16 @@ export async function trashSpecies(s: Species, now = Date.now()) {
   return db.transaction('rw', ALL_TABLES(), () => moveToTrash([{ tbl: 'species', item: s, label: s.name, kind: 'Wildart' }], now))
 }
 
+/** Mehrere Wildarten gemeinsam (eine Gruppe in „Zuletzt gelöscht“) */
+export async function trashSpeciesList(list: Species[], now = Date.now()) {
+  return db.transaction('rw', ALL_TABLES(), () =>
+    moveToTrash(
+      list.map((s) => ({ tbl: 'species' as const, item: s, label: s.name, kind: 'Wildart' })),
+      now,
+    ),
+  )
+}
+
 export async function trashCategory(c: Category, now = Date.now()) {
   return db.transaction('rw', ALL_TABLES(), () => moveToTrash([{ tbl: 'categories', item: c, label: c.label, kind: 'Kategorie' }], now))
 }
@@ -228,6 +238,16 @@ export async function trashKnowledge(k: KnowledgeEntry, now = Date.now()) {
 export async function trashCalendarPhase(p: CalendarPhase, now = Date.now()) {
   const kind = p.own ? 'Kalender-Phase' : 'Kalender-Phase (deine Änderung)'
   return db.transaction('rw', ALL_TABLES(), () => moveToTrash([{ tbl: 'calendar', item: p, label: p.label, kind }], now))
+}
+
+/** Mehrere Jagdzeiten gemeinsam (z. B. alte Vorlage beim Übernehmen einer neuen) */
+export async function trashSeasons(list: { season: Season; speciesName: string }[], now = Date.now()) {
+  return db.transaction('rw', ALL_TABLES(), () =>
+    moveToTrash(
+      list.map(({ season, speciesName }) => ({ tbl: 'seasons' as const, item: season, label: `${speciesName}: ${season.label || 'Jagdzeit'}`, kind: 'Jagdzeit' })),
+      now,
+    ),
+  )
 }
 
 export async function trashSeason(s: Season, speciesName: string, now = Date.now()) {

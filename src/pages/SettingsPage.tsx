@@ -8,7 +8,9 @@ import { db } from '../db/db'
 import { ownDataCounts, revierBounds } from '../db/ownData'
 import { setSetting, useSetting } from '../db/settings'
 import { clearDemoData, DEMO_CENTER, DEMO_ZOOM, loadDemoData } from '../demo/demoRevier'
-import { navigate } from '../lib/router'
+import { navigate, useLocation } from '../lib/router'
+import { LAND_BY_CODE } from '../domain/jagdzeiten/build'
+import { WildartenWahl } from '../knowledge/WildartenWahl'
 import { OfflineMapSection } from '../map/OfflineMapSection'
 import { CategoryList } from './CategoryList'
 import { TrashSection } from './TrashSection'
@@ -35,11 +37,33 @@ export default function SettingsPage() {
     })()
   }, [demoCount, ownCount])
 
+  const { parts } = useLocation()
+  const land = useSetting('revierLand')
+  const wahl = useSetting('meineWildarten')
   const mb = (b: number) => (b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })
+
+  if (parts[0] === 'wildarten')
+    return (
+      <div className="h-full overflow-y-auto p-4 pt-safe">
+        <h1 className="mb-1 text-2xl font-bold">Meine Wildarten</h1>
+        <p className="mb-4 text-ink-dim">Gilt für dein Konto – jedes Konto wählt selbst.</p>
+        <WildartenWahl onDone={() => navigate('mehr')} onCancel={wahl ? () => navigate('mehr') : undefined} />
+      </div>
+    )
 
   return (
     <div className="h-full overflow-y-auto p-4 pt-safe">
       <h1 className="mb-4 text-2xl font-bold">Mehr</h1>
+
+      {wahl === null && (
+        <section className="card mb-4 !border-accent">
+          <h2 className="mb-1 text-lg font-bold">Meine Wildarten wählen</h2>
+          <p className="mb-3 text-ink-dim">Erst Bundesland, dann die Wildarten deines Reviers. Danach passen Auswahllisten und Jagdzeiten zu dir.</p>
+          <button className="btn btn-primary w-full" onClick={() => navigate('mehr', 'wildarten')}>
+            Umfrage starten
+          </button>
+        </section>
+      )}
 
       <AccountSection />
       <KiSection />
@@ -77,8 +101,13 @@ export default function SettingsPage() {
       </section>
 
       <section className="card mb-4">
-        <h2 className="mb-1 text-lg font-bold">Wildarten</h2>
-        <p className="mb-3 text-ink-dim">Antippen zum Bearbeiten. Die Reihenfolge gilt für alle Auswahllisten.</p>
+        <h2 className="mb-1 text-lg font-bold">Meine Wildarten</h2>
+        <p className="mb-2 text-ink-dim">
+          {land ? `Bundesland: ${LAND_BY_CODE.get(land)?.name ?? land}. ` : ''}Antippen zum Bearbeiten. Die Reihenfolge gilt für alle Auswahllisten.
+        </p>
+        <button className="btn mb-3 w-full" onClick={() => navigate('mehr', 'wildarten')}>
+          {wahl ? 'Bundesland / Wildarten ändern' : 'Bundesland und Wildarten wählen'}
+        </button>
         <SpeciesEditor />
       </section>
 

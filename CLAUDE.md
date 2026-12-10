@@ -52,9 +52,18 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - [x] (Zusatz) Reiter **„Aktuell“** (`src/knowledge/CurrentTab.tsx`, Standard-Reiter von `#/wissen`): zum gewählten Tag (Heute, ‹ › Woche,
   Monatsleiste ab jetzt 12 Monate vorwärts) „Jagdzeit – frei“ je Wildart/Klasse (bis wann, noch n Tage), „Was gerade läuft“ (Phasen),
   „Demnächst“ (30 Tage: letzter Jagdtag, Jagdbeginn, Phasenbeginn), Schonzeit, „keine Jagdzeit“. Logik `seasonOverview`/`classStateText`.
-  Jagdzeiten-Vorlage Niedersachsen auf ausdrücklichen Wunsch des Nutzers (`src/domain/seasonsNiedersachsen.ts`, Quelle schonzeiten.de,
-  abgerufen 21.11.2026), per Knopf `NdsImport` übernommen (feste Kennungen `nds:…`, vorhandene Zeilen bleiben). Im Konto des Nutzers
-  am 21.11.2026 übernommen (76 Zeilen).
+  **Amtliche Jagdzeiten aller 16 Länder** (auf ausdrücklichen Wunsch des Nutzers am 10.12.2026 aus den amtlichen Portalen recherchiert,
+  ersetzt die alte schonzeiten.de-Vorlage `nds:…`): `src/domain/jagdzeiten/` – `catalog.ts` (alle jagdbaren Arten Bund + Landesarten,
+  Oberbegriffe, Sammelarten mit `members`), `laender.ts` (`BUND` = JagdzeitV + `LAENDER`; `base: 'bund'` = Zeile ersetzt Bundes-Zeile
+  gleichen Namens oder „Name (…)“, `nur()` ersetzt die Art; `base: 'eigen'` = vollständige Landesliste: NW, BY, BW, RP, SL),
+  `build.ts` (`buildLandSeasons` → jede Katalog-Art, fehlende als „keine Jagdzeit“; Kennungen `<land>:<art>:<klasse>`).
+  Übernahme per `LandImport` (`src/knowledge/LandImport.tsx`, Logik `wildartenLogik.ts`): alte/geänderte Vorlagen-Zeilen → Papierkorb.
+  Befristungen (TH 31.03.2027, RP neues LJG ab 01.04.2027, NRW Schwarzwild bis 31.01.2028 / Rebhuhn bis 31.12.2027, SN Graureiher 2026/27)
+  stehen als Hinweis in den Zeilen → zu diesen Daten neu prüfen.
+- [x] (Zusatz) **Umfrage „Meine Wildarten“** je Konto (`src/knowledge/WildartenWahl.tsx`, Route `#/mehr/wildarten`): Schritt 1 Bundesland,
+  Schritt 2 Arten nach Oberbegriffen, nichts vorausgewählt außer in eigenen Einträgen verwendeten/selbst angelegten. Settings
+  `revierLand`, `meineWildarten` (synchronisiert). Gewählte Katalog-Arten kommen in `species` (Kennung = Katalog-Kennung),
+  nicht gewählte unbenutzte → Papierkorb. „Aktuell“ und „Jagdzeiten“ zeigen danach standardmäßig nur eigene Arten.
 - [x] 6 KI-Grundlage: Supabase Edge Function ruft Claude (offizielles Anthropic-SDK) auf; API-Schlüssel NUR als Supabase-Secret,
   nie im Frontend/Repo; nur eingeloggte Nutzer; Tageslimit (einstellbar, Start 30/Tag); Modellname als Konfiguration;
   einmalige, deutliche Datenschutz-Zustimmung in der App (Revier-/Tagebuchdaten gehen an die Anthropic API);

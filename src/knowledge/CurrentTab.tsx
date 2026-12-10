@@ -18,7 +18,9 @@ import { speciesColor } from '../domain/species'
 import { useSpecies } from '../journal/hooks'
 import { berlinParts, fromBerlinLocal } from '../lib/time'
 import { useCalendar, useSeasons, useSpeciesNames } from './hooks'
-import { NdsImport } from './NdsImport'
+import { useSetting } from '../db/settings'
+import { LandImport } from './LandImport'
+import { LAND_BY_CODE } from '../domain/jagdzeiten/build'
 
 const DAY = 86400000
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
@@ -41,7 +43,12 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
   const names = useSpeciesNames()
   const species = useSpecies()
   const [time, setTime] = useState(() => Date.now())
-  const [onlyMine, setOnlyMine] = useState(false)
+  const wahl = useSetting('meineWildarten')
+  const land = useSetting('revierLand')
+  const landDef = land ? LAND_BY_CODE.get(land) : undefined
+  const [mineChoice, setOnlyMine] = useState<boolean | null>(null)
+  // Nach der Umfrage „Meine Wildarten“ standardmäßig nur die eigenen Arten
+  const onlyMine = mineChoice ?? !!wahl
   const today = Date.now()
   const isToday = sameDay(time, today)
   const p = berlinParts(new Date(time))
@@ -58,7 +65,12 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
     return onlyMine ? all.filter((s) => speciesById.has(s.speciesId)) : all
   }, [seasons, time, names, species, onlyMine, speciesById])
 
-  const phasesNow = useMemo(() => (calendar ?? []).filter((x) => x.active !== false && inRange(x.from, x.to, time)), [calendar, time])
+  // Phasen: allgemeine immer, wildartbezogene bei „Meine Wildarten“ nur für eigene Arten
+  const phases = useMemo(
+    () => (calendar ?? []).filter((x) => x.active !== false && (!onlyMine || !x.speciesId || speciesById.has(x.speciesId))),
+    [calendar, onlyMine, speciesById],
+  )
+  const phasesNow = useMemo(() => phases.filter((x) => inRange(x.from, x.to, time)), [phases, time])
 
   const events = useMemo(() => {
     const ev: Event[] = []
@@ -68,13 +80,13 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
         if (c.open && c.endsIn != null && c.endDay && c.endsIn <= AHEAD) ev.push({ n: c.endsIn, day: c.endDay, kind: 'end', text: `letzter Jagdtag: ${what}` })
         if (!c.open && c.opensIn != null && c.openDay && c.opensIn <= AHEAD) ev.push({ n: c.opensIn, day: c.openDay, kind: 'start', text: `Jagdzeit beginnt: ${what}` })
       }
-    for (const ph of calendar ?? []) {
-      if (ph.active === false || inRange(ph.from, ph.to, time)) continue
+    for (const ph of phases) {
+      if (inRange(ph.from, ph.to, time)) continue
       const n = daysUntil(ph.from, time)
       if (n <= AHEAD) ev.push({ n, day: ph.from, kind: 'phase', text: `beginnt: ${phaseLabel(ph, names)}` })
     }
     return ev.sort((a, b) => a.n - b.n)
-  }, [overview, calendar, time, names])
+  }, [overview, phases, time, names])
 
   if (!seasons || !calendar) return <p className="text-ink-dim">Lade…</p>
 
@@ -139,10 +151,10 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
         <section className="card mb-3 !border-accent">
           <h2 className="mb-1 text-lg font-bold">Noch keine Jagdzeiten eingetragen</h2>
           <p className="mb-3 text-sm text-ink-dim">
-            Damit „Aktuell“ zeigen kann, was frei ist, braucht die App deine Jagdzeiten-Tabelle. Übernimm die Vorlage für Niedersachsen oder trag
-            die Zeiten selbst ein.
+            Damit „Aktuell“ zeigen kann, was frei ist, braucht die App deine Jagdzeiten-Tabelle. Übernimm die amtlichen Jagdzeiten deines
+            Bundeslandes oder trag die Zeiten selbst ein.
           </p>
-          <NdsImport />
+          <LandImport />
           <button className="btn mt-2 w-full" onClick={() => onOpen('jagdzeiten')}>
             Selbst eintragen
           </button>
@@ -237,7 +249,7 @@ export function CurrentTab({ onOpen }: { onOpen: (tab: 'wissen' | 'kalender' | '
         <p className="mb-6 flex gap-2 rounded-xl border border-line bg-panel p-3 text-sm text-ink-dim">
           <Info className="size-5 shrink-0" />
           <span>
-            Jagdzeiten nur aus deiner eigenen Tabelle – maßgeblich ist das Landesjagdrecht (in Niedersachsen DVO-NJagdG). Elterntierschutz,
+            Jagdzeiten nur aus deiner eigenen Tabelle – maßgeblich ist das Landesjagdrecht {landDef ? ` (${landDef.name}: ${landDef.quelle})` : ''}. Elterntierschutz,
             Vogelschutzgebiete und örtliche Regelungen beachten.{' '}
             <button className="text-accent underline" onClick={() => onOpen('jagdzeiten')}>
               Tabelle ansehen

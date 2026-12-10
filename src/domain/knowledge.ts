@@ -6,7 +6,7 @@
 // Eintrag in „Zuletzt gelöscht“ verschieben (wiederherstellbar).
 //
 // Jagd- und Schonzeiten (`Season`) haben KEINE Vorgaben im Code, die automatisch gelten – nur der Nutzer
-// pflegt sie. Ausnahme auf ausdrücklichen Wunsch: Vorlage Niedersachsen (`seasonsNiedersachsen.ts`), die der
+// pflegt sie. Ausnahme auf ausdrücklichen Wunsch: amtliche Jagdzeiten je Bundesland (`jagdzeiten/`), die der
 // Nutzer per Knopf in seine Tabelle übernimmt.
 import { berlinParts } from '../lib/time'
 import { DEFAULT_PHASES, inPhase, type PhaseDef } from './phases'
