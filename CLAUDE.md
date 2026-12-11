@@ -117,7 +117,8 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   Eine Wetterabfrage (Vortage −4 bis +7). „Im Assistenten genauer ansehen“ öffnet `#/assistent/zeit/<YYYY-MM-DDTHH:mm>`.
   Gemeinsame Bausteine Assistent/Woche: `src/assistant/shared.tsx`. Jagdwetter.com war aus der Arbeitsumgebung nicht erreichbar;
   es wurden keine Daten/Texte von dort übernommen.
-- [x] (Zusatz, 11.12.2026) **Zukunftsbericht** ganz oben im Assistenten (Reiter „Empfehlung“), vom Nutzer im Planmodus freigegeben.
+- [x] (Zusatz, 11.12.2026) **Zukunftsbericht** im Assistenten (Reiter „Empfehlung“; Reihenfolge laut Nutzer: „Wann und worauf?“ → Zukunftsbericht →
+  Knopf „Beste Zeiten der nächsten 7 Tage“ → KI-Empfehlung → Sitzliste), vom Nutzer im Planmodus freigegeben.
   Stufe 1 (ohne KI) umgesetzt: Logik `src/domain/outlook.ts` (`buildOutlook`, rein, getestet in `outlook.test.ts`), Anzeige
   `src/assistant/OutlookCard.tsx` (aufklappbare Abschnitte mit Kurzfassung, Quelle je Zeile, 7-Tage-Tabelle in `Zoomable`).
   Abschnitte: Tag & Jahreszeit (Sonne, Tageslänge ±Vorwoche, Dämmerung, Mond) · Wetter + 7 Tage (`useForecast` in `shared.tsx`,

@@ -120,8 +120,6 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
 
   return (
     <>
-      <OutlookCard start={start} center={center} env={env} manualWind={manualWind != null} speciesId={speciesId} speciesName={speciesName} />
-
       <section className="card mb-4">
         <h2 className="mb-2 text-lg font-bold">Wann und worauf?</h2>
         <div className="mb-3 flex flex-wrap gap-2">
@@ -152,12 +150,15 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
         <p className="mb-3 text-sm text-ink-dim">
           {fmtDate(new Date(start))}, {fmtTime(new Date(start))}–{fmtTime(new Date(end))} Uhr
         </p>
-        <button className="btn btn-primary mb-4 w-full" onClick={() => navigate('assistent', 'woche')}>
-          <CalendarRange /> Beste Zeiten der nächsten 7 Tage
-        </button>
         <SpeciesPicker />
         {env && <ConditionsView env={env} weather={weather} manualWind={manualWind} setManualWind={setManualWind} />}
       </section>
+
+      <OutlookCard start={start} center={center} env={env} manualWind={manualWind != null} speciesId={speciesId} speciesName={speciesName} />
+
+      <button className="btn btn-primary mb-4 w-full" onClick={() => navigate('assistent', 'woche')}>
+        <CalendarRange /> Beste Zeiten der nächsten 7 Tage
+      </button>
 
       <KiRecommendation
         start={start}
