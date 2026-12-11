@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, Crosshair, Flame, List, MapPin, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { BarChart3, Camera, Crosshair, Flame, List, MapPin, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MapContainer } from 'react-leaflet'
 import { confirmTrash, SelectActions, SelectButton, SelectCheck, SelectToolbar, TRASH_HINT, useSelection } from '../components/Selection'
 import { Sheet, useToast } from '../components/ui'
+import { Overlay } from '../components/Zoomable'
 import { db } from '../db/db'
 import { trashSightings } from '../db/trash'
 import { getSetting, setSetting, useSetting } from '../db/settings'
@@ -20,8 +21,9 @@ import { FALLBACK_PROVIDER } from '../map/providers'
 import { CameraImport } from '../sightings/CameraImport'
 import { activeFilterCount, FilterSheet } from '../sightings/FilterSheet'
 import { SightingHeatmap, SightingPoints } from '../sightings/SightingLayers'
+import { SightingStats } from '../sightings/SightingStats'
 
-type Panel = 'none' | 'filter' | 'list' | 'camera'
+type Panel = 'none' | 'filter' | 'list' | 'camera' | 'stats'
 
 export default function SightingsPage() {
   const all = useLiveQuery(() => db.sightings.toArray(), [])
@@ -123,6 +125,9 @@ export default function SightingsPage() {
           >
             {view === 'heatmap' ? <MapPin /> : <Flame />}
           </button>
+          <button className="btn-round" onClick={() => setPanel('stats')} aria-label="Statistik">
+            <BarChart3 />
+          </button>
           <button className="btn-round" onClick={() => setPanel('list')} aria-label="Liste">
             <List />
           </button>
@@ -163,6 +168,12 @@ export default function SightingsPage() {
             <Camera /> Wildkamera
           </button>
         </div>
+      )}
+
+      {panel === 'stats' && (
+        <Overlay title="Statistik: Wann ist das Wild unterwegs?" onClose={() => setPanel('none')}>
+          <SightingStats sightings={filtered} species={species} filterHint={nFilters ? `${nFilters} Filter aktiv` : null} />
+        </Overlay>
       )}
 
       {panel === 'filter' && (
