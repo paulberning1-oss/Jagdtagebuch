@@ -9,6 +9,7 @@ import { angleDiff, bearing, distance, fromPos, type LatLng } from '../lib/geo'
 import type { FacilityType } from './facilityTypes'
 import type { DayPeriod, Hunt, HuntEnv, Sighting } from './hunt'
 import { analyzeScent, CALM_WIND_KMH } from './scent'
+import { judgeWindLage } from './windLage'
 import { shootingField } from './shootingField'
 import { periodOf } from './sightings'
 
@@ -126,7 +127,7 @@ export const RULES: RuleDef[] = [
   { id: 'mond', label: 'Mondlicht', description: 'Nachts: Heller Mond am Himmel gibt Büchsenlicht für Sauen & Fuchs. Bei Vollmond äst Rehwild nachts – morgens oft weniger Anblick.' },
   { id: 'luftdruck', label: 'Luftdruck', description: 'Steigender oder hoher Luftdruck: Wild bewegt sich ruhig. Stark fallender Luftdruck (Wetterumschwung): eher unruhig.' },
   { id: 'niederschlag', label: 'Regen', description: 'Bei Regen weniger Anblick. Nach Regen zieht Wild oft früh und gern aus.' },
-  { id: 'sturm', label: 'Sturm & Böen', description: 'Bei viel Wind ist Wild unruhig, hört schlecht und bleibt oft in der Deckung.' },
+  { id: 'sturm', label: 'Windlage: Böen & drehender Wind', description: 'Perfekt ist gleichmäßiger, mäßiger Wind aus einer Richtung (5–20 km/h, Pluspunkte). Dreht der Wind während des Ansitzes oder ist er stark böig, gibt es Abzug – die Witterung zieht dann mal hierhin, mal dorthin. Bei Sturm ist Wild unruhig und bleibt in der Deckung.' },
   { id: 'umfeld', label: 'Umfeld des Sitzes', description: 'Liegen Äsung, Feld, Kirrung, Salzlecke oder Wechsel der Zielwildart im Schussfeld des Sitzes (ohne eingetragenes Schussfeld: rundum bis 250 m)?' },
   { id: 'jahreszeit', label: 'Jahreszeit', description: 'Besonders gute Zeiten der Wildart (z. B. Blattzeit, Brunft, Sauen im Mais).' },
   { id: 'anblicke', label: 'Letzte Anblicke', description: 'Wurde die Zielwildart in den letzten 6 Wochen nahe am Sitz (bis 300 m) zur gleichen Tageszeit gesehen?' },
@@ -278,12 +279,11 @@ export function evaluateRules(stand: Facility, ctx: RuleContext): Reason[] {
     else if ((w.precipitation24h ?? 0) >= 2) add('niederschlag', 8, `Nach Regen (${de(w.precipitation24h!)} mm in 24 h) zieht Wild oft früh aus.`)
   }
 
-  // --- Sturm ---
+  // --- Windlage: Böen, drehender Wind, gleichmäßiger Wind ---
   if (w) {
-    const g = w.gustsMax ?? 0
-    const s = windSpeedOf(env) ?? 0
-    if (g >= 40) add('sturm', -12, `Starke Böen bis ${Math.round(g)} km/h – Wild ist unruhig und bleibt in der Deckung.`)
-    else if (s >= 30) add('sturm', -8, `Kräftiger Wind (${Math.round(s)} km/h) – Wild ist unruhig.`)
+    const turn = w.windTurn ?? null
+    for (const p of judgeWindLage({ speed: windSpeedOf(env), gusts: w.gustsMax, change: turn?.change ?? null, from: turn?.from, to: turn?.to }))
+      add('sturm', p.points, p.text)
   }
 
   // --- Umfeld ---

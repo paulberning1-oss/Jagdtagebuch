@@ -44,6 +44,7 @@ export function usePlanConditions(center: LatLng | null, start: number, end: num
         windDirection: manualWind,
         windDirectionAvg: manualWind,
         windCompass: compass16(manualWind),
+        windTurn: null, // Wind von Hand: ob er dreht, ist unbekannt
         ...(w ? {} : { windSpeed: null, windSpeedAvg: null, gustsMax: null }),
       }
     }

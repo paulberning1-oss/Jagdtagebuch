@@ -18,6 +18,7 @@ import type { HourlySeries } from '../services/openMeteo'
 import { groupByHunt, OWN_DATA_HALF, outcomeOf, similarity } from './assistant'
 import { computeLocalEnv, computeWeather } from './environment'
 import { effectiveEnv, type Hunt, type HuntEnv, type Sighting } from './hunt'
+import { judgeWindLage, windTurn } from './windLage'
 import type { PhaseDef } from './phases'
 import { profileOf } from './rules'
 import { solunarAt, solunarPeriods, type SolunarPeriod } from './solunar'
@@ -75,6 +76,10 @@ export interface SlotWeather {
   windSpeed: number | null
   windDir: number | null
   gusts: number | null
+  /** Drehen des Windes in der Stunde davor bis 2 Stunden danach */
+  turn: { change: number; from: number; to: number } | null
+  /** stärkste Böe in diesem Zeitraum */
+  gustsAround: number | null
   pressure: number | null
   d3: number | null
   d12: number | null
@@ -220,6 +225,11 @@ export function slotWeather(tb: Table | null, t: number): SlotWeather | null {
     windSpeed: v(tb.wind, i),
     windDir: v(tb.dir, i),
     gusts: v(tb.gust, i),
+    turn: windTurn([i - 1, i, i + 1, i + 2].map((j) => v(tb.dir, j)), [i - 1, i, i + 1, i + 2].map((j) => v(tb.wind, j))),
+    gustsAround: (() => {
+      const g = [i - 1, i, i + 1, i + 2].map((j) => v(tb.gust, j)).filter((x): x is number => x != null)
+      return g.length ? Math.max(...g) : null
+    })(),
     pressure: p,
     d3: p != null && p3 != null ? Math.round((p - p3) * 10) / 10 : null,
     d12: p != null && p12 != null ? Math.round((p - p12) * 10) / 10 : null,
@@ -463,13 +473,13 @@ function scoreSlot(ctx: ScoreCtx, t: number): Slot | null {
     else if ((w.precipPrev6 ?? 0) >= 2) add('regen', 6, `Nach dem Regen (${de(w.precipPrev6!)} mm in 6 h) – Wild zieht oft früh und gern aus.`)
 
     // --- Wind ---
+    // gleiche Bewertung wie im Regelwerk („Windlage“): Böen, drehender Wind, gleichmäßiger Wind
     const ws = w.windSpeed
-    const g = w.gusts ?? 0
-    if (g >= 45) add('wind', -12, `Sturmböen bis ${Math.round(g)} km/h – Wild ist unruhig und bleibt in der Deckung.`)
-    else if (ws != null && ws >= 30) add('wind', -8, `Kräftiger Wind (${Math.round(ws)} km/h) – Wild hört schlecht und ist unruhig.`)
-    else if (g >= 35) add('wind', -5, `Böen bis ${Math.round(g)} km/h.`)
-    else if (ws != null && ws < 4) add('wind', -4, 'Kaum Wind – die Luft kann umlaufen, Witterung schwer einzuschätzen.')
-    else if (ws != null && ws <= 20) add('wind', 2, `Gleichmäßiger Wind aus ${compass16(w.windDir ?? 0)} (${Math.round(ws)} km/h).`)
+    if (ws != null && ws < 4) add('wind', -4, 'Kaum Wind – die Luft kann umlaufen, Witterung schwer einzuschätzen.')
+    else {
+      const lage = judgeWindLage({ speed: ws, gusts: w.gustsAround ?? w.gusts, change: w.turn?.change ?? null, from: w.turn?.from, to: w.turn?.to })
+      for (const p of lage) add('wind', p.points, p.points > 0 && w.windDir != null ? p.text.replace('Wind (', `Wind aus ${compass16(w.windDir)} (`) : p.text)
+    }
 
     // --- Luftfeuchte / Nebel ---
     if (w.code === 45 || w.code === 48) add('feuchte', -5, 'Nebel – schlechte Sicht zum Ansprechen.')

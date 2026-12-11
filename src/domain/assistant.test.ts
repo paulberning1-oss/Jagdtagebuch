@@ -206,8 +206,10 @@ describe('Eigene Daten', () => {
     const hunts = Array.from({ length: 10 }, (_, i) =>
       hunt(`h${i}`, 'sitz', env(90), { kills: [{ id: 'k', speciesId: 'rehwild', sexAge: '', time: 0, lat: 0, lng: 0, weightKg: null }] }),
     )
-    const c = ctx(env(90), all, { hunts })
+    // Plan mit drehendem Wind, damit das Regelwerk unter 100 bleibt (sonst kann die Mischung nicht höher werden)
+    const c = ctx(env(90, { windTurn: { change: 50, from: 70, to: 120 } }), all, { hunts })
     const [r] = rateStands([stand], c)
+    expect(r.rules).toBeLessThan(100)
     expect(r.own.total).toBe(10)
     expect(r.own.score).toBe(100)
     expect(r.own.share).toBeCloseTo(r.own.n / (r.own.n + 10))

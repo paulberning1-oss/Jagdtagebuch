@@ -6,6 +6,7 @@ import { compass16, normDeg } from '../lib/geo'
 import { sunTimes } from '../lib/sun'
 import { berlinParts, fromBerlinLocal, toBerlinDate, TZ } from '../lib/time'
 import type { HourlySeries } from '../services/openMeteo'
+import { windTurn } from './windLage'
 import type { CalendarEnv, DayPeriod, MoonEnv, PressureTrend, Season, SunEnv, WeatherEnv } from './hunt'
 
 const H = 3600000
@@ -126,6 +127,10 @@ export function computeWeather(
     windDirectionAvg: circularMean(dirs),
     windSpeedAvg: speeds.length ? round1(speeds.reduce((a, b) => a + b, 0) / speeds.length) : null,
     gustsMax: gusts.length ? round1(Math.max(...gusts)) : null,
+    windTurn: windTurn(
+      during.map((i) => num('wind_direction_10m')[i] ?? null),
+      during.map((i) => num('wind_speed_10m')[i] ?? null),
+    ),
     pressure: p0 != null ? round1(p0) : null,
     pressureDelta3h: d3,
     pressureDelta12h: d12,

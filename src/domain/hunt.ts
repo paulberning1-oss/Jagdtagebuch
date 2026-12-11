@@ -124,6 +124,7 @@ export function effectiveEnv(h: Pick<Hunt, 'env' | 'overrides'>): HuntEnv | null
           windCompass: o.windDirection != null ? compass16(o.windDirection) : (w?.windCompass ?? null),
           // Handkorrektur der Windrichtung gilt auch für das Mittel über den Ansitz
           windDirectionAvg: o.windDirection != null ? o.windDirection : (w?.windDirectionAvg ?? null),
+          windTurn: o.windDirection != null ? null : (w?.windTurn ?? null),
           windSpeed: pick(o.windSpeed, w?.windSpeed ?? null),
           windSpeedAvg: o.windSpeed != null ? o.windSpeed : (w?.windSpeedAvg ?? null),
           humidity: pick(o.humidity, w?.humidity ?? null),
@@ -229,6 +230,8 @@ export interface WeatherEnv {
   windSpeedAvg: number | null
   /** Stärkste Böe während des Ansitzes */
   gustsMax: number | null
+  /** Wie stark der Wind während des Ansitzes dreht: größte Abweichung von der mittleren Richtung (°), erste/letzte Richtung */
+  windTurn?: { change: number; from: number; to: number } | null
   pressure: number | null
   /** Druckänderung in den 3 bzw. 12 Stunden vor Beginn (hPa) */
   pressureDelta3h: number | null

@@ -272,6 +272,11 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - Witterungskegel: Standard 300 m lang, 40° Öffnung (einstellbar). Warnung bei Wechsel, Kirrung,
   Salzlecke, Suhle, Dickung, Einstand; Hinweis bei Äsungsfläche. Zusätzlich Wind relativ zur Blickrichtung.
 - Wind < 4 km/h gilt als „umlaufend“ (Hinweis), Böen ≥ 40 km/h als Unruhe-Hinweis.
+- **Windlage** (Wunsch des Nutzers 11.12.2026, `src/domain/windLage.ts`, Regel `sturm` = „Windlage: Böen & drehender Wind“,
+  gleiche Bewertung im Wochenplan): drehender Wind ist ein klarer Minuspunkt (größte Abweichung der Stundenrichtungen vom Mittel,
+  Stunden < 4 km/h zählen nicht: ≥ 45° −12, ≥ 25° −5), Böen ≥ 40 −12, Wind ≥ 30 −8, böig (Böen ≥ 25 und ≥ 15 über Mittelwind) −6,
+  zusammen höchstens −20. Perfekt = gleichmäßig 5–20 km/h, Böen < 30, dreht < 25° → +8. Windstille bleibt in der Regel „Wind“.
+  Gespeichert als optionales `weather.windTurn` (alte Einträge gültig; Wind von Hand → `null`).
 - Fotos werden auf max. 1600 px verkleinert (JPEG) und als Blob in IndexedDB gespeichert.
 - Eigene Zeichenwerkzeuge statt Plugin: Tippen setzt Punkte, große Buttons (Rückgängig/Fertig),
   „Hier, wo ich stehe“ per GPS.
