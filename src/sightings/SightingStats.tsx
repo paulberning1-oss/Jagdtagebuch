@@ -16,7 +16,7 @@ const SOURCE: Record<Sighting['source'], string> = { eigen: 'eigene Sichtung', w
 const W = 360
 const H = 330
 const L = 34
-const R = 8
+const R = 30
 const T = 8
 const B = 22
 const PW = W - L - R
@@ -91,7 +91,7 @@ export function SightingStats({
   return (
     <div className="mx-auto max-w-2xl">
       <p className="mb-2 text-sm text-ink-dim">
-        Jeder Punkt ist eine Sichtung: nach rechts der Monat, nach oben die Uhrzeit. Gestrichelt: Sonnenaufgang und Sonnenuntergang.
+        Jeder Punkt ist eine Sichtung: nach rechts der Monat, nach oben die Uhrzeit.
         {filterHint && <> Es gilt dein Filter ({filterHint}).</>}
         {demoCount > 0 && <> Enthält {demoCount} Beispiel-Sichtungen.</>}
       </p>
@@ -143,6 +143,9 @@ export function SightingStats({
           <>
             <path d={path('rise')} fill="none" stroke="var(--color-ink-dim)" strokeWidth={1.5} strokeDasharray="4 3" />
             <path d={path('set')} fill="none" stroke="var(--color-ink-dim)" strokeWidth={1.5} strokeDasharray="4 3" />
+            {/* Symbole rechts am Ende der Linien */}
+            <SunIcon x={W - R + 14} y={yOf(curve[curve.length - 1].rise)} up />
+            <SunIcon x={W - R + 14} y={yOf(curve[curve.length - 1].set)} />
           </>
         )}
         {/* Punkte */}
@@ -179,6 +182,27 @@ export function SightingStats({
           ))}
       </svg>
 
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-dim">
+        <span className="flex items-center gap-1.5">
+          <svg viewBox="0 0 28 20" className="h-5 w-7" aria-hidden="true">
+            <SunIcon x={14} y={10} up />
+          </svg>
+          Sonnenaufgang
+        </span>
+        <span className="flex items-center gap-1.5">
+          <svg viewBox="0 0 28 20" className="h-5 w-7" aria-hidden="true">
+            <SunIcon x={14} y={10} />
+          </svg>
+          Sonnenuntergang
+        </span>
+        <span className="flex items-center gap-1.5">
+          <svg viewBox="0 0 28 20" className="h-5 w-7" aria-hidden="true">
+            <line x1={2} x2={26} y1={10} y2={10} stroke="var(--color-ink-dim)" strokeWidth={1.5} strokeDasharray="4 3" />
+          </svg>
+          dazwischen: Tag (heller)
+        </span>
+      </div>
+
       <div className="mb-3 min-h-6 text-sm">
         {tapped ? (
           <span>
@@ -204,6 +228,30 @@ export function SightingStats({
         mit; über den Filter kannst du nach Quelle (eigene / Wildkamera) trennen.
       </p>
     </div>
+  )
+}
+
+/** Kleines Sonnen-Symbol: halbe Sonne am Horizont mit Strahlen, Pfeil hoch (Aufgang) oder runter (Untergang) */
+function SunIcon({ x, y, up = false }: { x: number; y: number; up?: boolean }) {
+  const c = 'var(--color-hint)'
+  // halbe Sonne links am Horizont, deutlicher Pfeil rechts daneben (hoch = Aufgang, runter = Untergang)
+  return (
+    <g transform={`translate(${x},${y})`} aria-hidden="true">
+      <line x1={-12} x2={12} y1={3} y2={3} stroke="var(--color-ink-dim)" strokeWidth={1.5} strokeLinecap="round" />
+      <path d="M-9,3 A5,5 0 0 1 1,3 Z" fill={c} />
+      {[-60, -20, 20, 60].map((deg) => {
+        const r = (deg * Math.PI) / 180
+        return <line key={deg} x1={-4 + Math.sin(r) * 7} y1={3 - Math.cos(r) * 7} x2={-4 + Math.sin(r) * 9.5} y2={3 - Math.cos(r) * 9.5} stroke={c} strokeWidth={1.3} strokeLinecap="round" />
+      })}
+      <path
+        d={up ? 'M8,1 L8,-8 M4.8,-4.8 L8,-8 L11.2,-4.8' : 'M8,-8 L8,1 M4.8,-2.2 L8,1 L11.2,-2.2'}
+        fill="none"
+        stroke={c}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
   )
 }
 
