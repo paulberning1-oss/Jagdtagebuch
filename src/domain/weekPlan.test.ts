@@ -2,7 +2,7 @@ import SunCalc from 'suncalc'
 import { describe, expect, it } from 'vitest'
 import { fromBerlinLocal, toBerlinDate } from '../lib/time'
 import type { HourlySeries } from '../services/openMeteo'
-import { activityAt, activityShift, bestSpan, dayType, planWeek, type WeekInput } from './weekPlan'
+import { activityAt, activityShift, bestSpan, dayType, planWeek, planWeekFor, type WeekInput } from './weekPlan'
 
 const lat = 52.64
 const lng = 10.3
@@ -126,5 +126,26 @@ describe('bestes Fenster', () => {
   it('nimmt den höchsten Mittelwert', () => {
     const s = [40, 50, 70, 80, 75, 30].map((score, i) => ({ start: i, score, activity: 0, factors: [] }))
     expect(bestSpan(s, 3)!.map((x) => x.score)).toEqual([70, 80, 75])
+  })
+})
+
+describe('Wochenplan für mehrere Wildarten', () => {
+  it('je Tag und Fenster das beste der gewählten Arten, mit Wildart', () => {
+    const names = new Map([['rehwild', 'Rehwild'], ['schwarzwild', 'Schwarzwild']])
+    const { speciesId: _a, speciesName: _b, ...rest } = { ...base, series: series() }
+    const multi = planWeekFor(rest, ['rehwild', 'schwarzwild'], names)
+    const reh = planWeek({ ...base, series: series() })
+    const sau = planWeek({ ...base, speciesId: 'schwarzwild', speciesName: 'Schwarzwild', series: series() })
+    multi.days.forEach((d, i) => {
+      for (const w of d.windows) {
+        const r = reh.days[i].windows.find((x) => x.kind === w.kind)?.score ?? -1
+        const s = sau.days[i].windows.find((x) => x.kind === w.kind)?.score ?? -1
+        expect(w.score).toBe(Math.max(r, s))
+        expect(w.speciesName).toBe(s > r ? 'Schwarzwild' : 'Rehwild')
+      }
+    })
+    // Nacht gibt es nur durch Schwarzwild
+    expect(multi.days.some((d) => d.windows.some((w) => w.kind === 'Nacht' && w.speciesId === 'schwarzwild'))).toBe(true)
+    expect(multi.top.length).toBeGreaterThan(0)
   })
 })

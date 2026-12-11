@@ -20,7 +20,7 @@ import { buildPlanContext } from './planContext'
 interface Props {
   start: number
   end: number
-  speciesId: string | null
+  speciesIds: string[]
   speciesName: string
   env: HuntEnv | null
   ratings: StandRating[] | null
@@ -58,7 +58,7 @@ export function KiRecommendation(p: Props) {
     return buildPlanContext({
       start: p.start,
       end: p.end,
-      speciesId: p.speciesId,
+      speciesIds: p.speciesIds,
       speciesName: p.speciesName,
       env: p.env,
       ratings: p.ratings,
@@ -73,10 +73,10 @@ export function KiRecommendation(p: Props) {
       includeDemo: demo,
       scent: { length: p.scent.length, width: p.scent.width },
     })
-  }, [p.start, p.end, p.speciesId, p.speciesName, p.env, p.ratings, p.facilities, p.hunts, p.sightings, p.scent.length, p.scent.width, knowledge, calendar, seasons, names, unverified, demo])
+  }, [p.start, p.end, p.speciesIds, p.speciesName, p.env, p.ratings, p.facilities, p.hunts, p.sightings, p.scent.length, p.scent.width, knowledge, calendar, seasons, names, unverified, demo])
 
   const hasDemo = !!p.facilities?.some((f) => f.demo) || !!p.hunts?.some((h) => h.demo)
-  const key = `${p.start}|${p.speciesId}|${unverified}|${demo}`
+  const key = `${p.start}|${p.speciesIds.join(',')}|${unverified}|${demo}`
   const shown = result?.key === key ? result : null
   const agreed = !!consent && consent.version >= KI_CONSENT_VERSION
 

@@ -19,6 +19,8 @@ export interface Settings {
   sightingView: 'punkte' | 'heatmap'
   /** Assistent: Zielwildart ('alle' = jede Wildart) */
   assistantSpecies: string
+  /** Zielwildarten im Assistenten (Mehrfachauswahl, [] = alle). null = noch nicht gesetzt → aus `assistantSpecies` übernehmen */
+  assistantSpeciesIds: string[] | null
   /** Assistent: eigene Stärke je Regel */
   ruleSettings: RuleSettings
   /** Kompass auf der Karte eingeblendet (nur dieses Gerät) */
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sightingFilter: { speciesIds: [], range: 'alle', periods: [], months: [], sources: [] },
   sightingView: 'punkte',
   assistantSpecies: 'rehwild',
+  assistantSpeciesIds: null,
   ruleSettings: {},
   compassOpen: false,
   mapHeatmap: false,

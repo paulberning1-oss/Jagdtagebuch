@@ -9,7 +9,7 @@
 // gekennzeichnet. Jagdzeiten nur aus der eigenen Tabelle. Keine E-Mail, keine Fotos.
 import type { Facility } from '../db/db'
 import { checkRoutes, atText, routeLine, samplePath } from '../domain/approach'
-import { groupByHunt, huntStats, outcomeOf, similarity, type StandRating, type StatGroup } from '../domain/assistant'
+import { groupByHunt, huntStats, outcomeOf, similarity, type StandRating, type StatGroup, type Target } from '../domain/assistant'
 import { typeInfo } from '../domain/facilityTypes'
 import { ACTIVITY_LEVELS, effectiveEnv, type Hunt, type HuntEnv, type Sighting } from '../domain/hunt'
 import {
@@ -33,7 +33,8 @@ import { fmtDate, fmtTime } from '../lib/time'
 export interface PlanContextInput {
   start: number
   end: number
-  speciesId: string | null
+  /** Zielwildarten ([] = jede Wildart) */
+  speciesIds: string[]
   speciesName: string
   env: HuntEnv
   ratings: StandRating[]
@@ -195,7 +196,7 @@ const STAT_GROUPS: [StatGroup, string][] = [
   ['luftdruck', 'nach Luftdruck-Tendenz'],
 ]
 
-function statsText(hunts: Hunt[], sightings: Sighting[], speciesId: string | null, speciesName: string, stands: Facility[]): string[] {
+function statsText(hunts: Hunt[], sightings: Sighting[], speciesId: Target, speciesName: string, stands: Facility[]): string[] {
   const done = hunts.filter((h) => h.status === 'done')
   const out = [`## Statistik aus dem Tagebuch (Zielwildart: ${speciesName})`, `${done.length} abgeschlossene Ansitze.`]
   if (!done.length) return [...out, '']
@@ -243,7 +244,7 @@ function conditionsText(env: HuntEnv): string[] {
   return out
 }
 
-function huntLine(h: Hunt, sightings: Sighting[], names: Map<string, string>, facilities: Map<string, Facility>, speciesId: string | null, sim: number): string {
+function huntLine(h: Hunt, sightings: Sighting[], names: Map<string, string>, facilities: Map<string, Facility>, speciesId: Target, sim: number): string {
   const env = effectiveEnv(h)!
   const from = windFromOf(env)
   const o = outcomeOf(h, sightings, speciesId)
@@ -285,10 +286,11 @@ export function buildPlanContext(i: PlanContextInput): PlanContext {
   const sightings = i.sightings.filter(keep)
   const byId = new Map(facilities.map((f) => [f.id, f]))
   const center = stands.length ? centroid(stands.map((s) => posOf(s)!)) : { lat: 0, lng: 0 }
-  const forTarget = <T extends { speciesId: string | null }>(x: T) => !i.speciesId || x.speciesId == null || x.speciesId === i.speciesId
+  const targets = new Set(i.speciesIds)
+  const forTarget = <T extends { speciesId: string | null }>(x: T) => !targets.size || x.speciesId == null || targets.has(x.speciesId)
 
   const knowledge = i.knowledge.filter((k) => forTarget(k) && (k.own || k.status === 'geprueft' || i.includeUnverified))
-  const seasons = i.seasons.filter((s) => !i.speciesId || s.speciesId === i.speciesId)
+  const seasons = i.seasons.filter((s) => !targets.size || targets.has(s.speciesId))
 
   const context = [
     '# Daten des Jägers',
@@ -297,7 +299,7 @@ export function buildPlanContext(i: PlanContextInput): PlanContext {
     ...revierText(stands, objects, routes, center),
     ...knowledgeText(knowledge, i.speciesNames, i.includeUnverified),
     ...seasonsText(seasons, i.speciesNames, i.speciesName),
-    ...statsText(hunts, sightings, i.speciesId, i.speciesName, stands),
+    ...statsText(hunts, sightings, i.speciesIds, i.speciesName, stands),
   ].join('\n')
 
   // ---- Frage ----
@@ -310,12 +312,13 @@ export function buildPlanContext(i: PlanContextInput): PlanContext {
       ? `- Jagdliche Phase laut Kalender des Jägers: ${phases.map((p) => `${phaseLabel(p, i.speciesNames)} [${p.own ? 'eigen' : p.status === 'geprueft' ? 'geprüft' : 'ungeprüft'}]`).join(', ')}.`
       : '- Keine jagdliche Phase im Kalender.',
   )
-  if (i.speciesId) {
-    const ov = seasonOverview(seasons, i.start, i.speciesNames)[0]
+  for (const id of i.speciesIds) {
+    const name = i.speciesNames.get(id) ?? id
+    const ov = seasonOverview(seasons.filter((s) => s.speciesId === id), i.start, i.speciesNames)[0]
     q.push(
       ov
-        ? `- Jagdzeit am Tag laut Tabelle: ${ov.classes.map((c) => `${c.label}: ${classStateText(c)}`).join('; ')}.`
-        : `- Jagdzeit: für ${i.speciesName} nicht in der Tabelle.`,
+        ? `- Jagdzeit am Tag laut Tabelle${i.speciesIds.length > 1 ? ` (${name})` : ''}: ${ov.classes.map((c) => `${c.label}: ${classStateText(c)}`).join('; ')}.`
+        : `- Jagdzeit: für ${name} nicht in der Tabelle.`,
     )
   }
 
@@ -326,7 +329,8 @@ export function buildPlanContext(i: PlanContextInput): PlanContext {
     const own = r.own.total
       ? `, eigene Daten fließen zu ${Math.round(r.own.share * 100)} % ein (${r.own.n.toLocaleString('de-DE')} ähnliche von ${r.own.total} Ansitzen${r.own.score != null ? `, Ø ${r.own.score}` : ''}; ${r.own.erlegt}× erlegt, ${r.own.anblick}× Anblick)`
       : ', noch keine Ansitze hier'
-    q.push(`${n + 1}. ${r.stand.name || typeInfo(r.stand.type).label} [id: ${r.stand.id}]: ${r.score} Punkte (Regelwerk ${r.rules}${own}).`)
+    const forSp = r.bestFor && i.speciesIds.length > 1 ? `, am besten für ${i.speciesNames.get(r.bestFor) ?? r.bestFor}` : ''
+    q.push(`${n + 1}. ${r.stand.name || typeInfo(r.stand.type).label} [id: ${r.stand.id}]: ${r.score} Punkte${forSp} (Regelwerk ${r.rules}${own}).`)
     if (r.reasons.length) q.push(`   Gründe: ${r.reasons.map((x) => `${x.points > 0 ? '+' : '−'}${Math.abs(x.points)} ${x.text.replace(/.$/, '')}`).join('; ')}`)
     if (windFrom != null) {
       for (const c of checkRoutes(r.stand, windFrom, facilities, i.scent)) {
@@ -349,7 +353,7 @@ export function buildPlanContext(i: PlanContextInput): PlanContext {
     .sort((a, b) => b.sim - a.sim || b.h.start - a.h.start)
     .slice(0, SIMILAR_MAX)
   q.push('', `# Ähnlichste Ansitze aus dem Tagebuch (${similar.length} von ${hunts.filter((h) => h.status === 'done').length}, ähnlichste zuerst)`)
-  if (similar.length) for (const { h, sim } of similar) q.push(huntLine(h, byHunt.get(h.id) ?? [], names, byId, i.speciesId, sim))
+  if (similar.length) for (const { h, sim } of similar) q.push(huntLine(h, byHunt.get(h.id) ?? [], names, byId, i.speciesIds, sim))
   else q.push('Noch keine Ansitze im Tagebuch.')
   q.push('', 'Bitte gib jetzt deine Empfehlung für diesen Ansitz.')
 

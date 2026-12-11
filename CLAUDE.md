@@ -289,7 +289,11 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   Erfolg eines Ansitzes (`outcomeOf`): erlegt 100 · Anblick Zielwildart 70 (ab 3 Stück 80) · anderes Wild 35 · nichts 10; Sterne zu 30 %.
   Ähnlichkeit = Produkt aus Tageszeit, Wind (≤45° / ≤90°), Jahreszeit, Mondhelligkeit (abends/nachts), Drucktendenz.
   Nur Ansitze VOR dem geplanten Beginn zählen. „Bester Wind“ nur mit mind. 2 Ansitzen und Anblick-Quote > 0.
-  Zielwildart im Setting `assistantSpecies` ('alle' = jede Wildart).
+  **Zielwildarten = Mehrfachauswahl** (Wunsch des Nutzers 11.12.2026): Setting `assistantSpeciesIds` ([] = alle; fehlt es, gilt das alte
+  `assistantSpecies` über `targetIdsFrom`), Auswahlzeile `SpeciesPicker` (antippen = an/aus, gelb; Änderungen über `changeTargets` nacheinander),
+  `useTarget()` → `speciesIds`, `speciesId` nur bei genau einer Art. Bewertung bei mehreren Arten = **bester Wert je Sitz** (`rateStandsFor`,
+  `bestFor` → „am besten für …“), 7-Tage-Plan je Tag/Fenster das beste der Arten mit Wildart (`planWeekFor`), Schonzeit-Tag nur, wenn alle Arten zu sind.
+  Anblick (`outcomeOf`, `Target`) = eine der Arten. Zukunftsbericht je gewählter Art, KI-Kontext `speciesIds`.
 - Jagd-/Schonzeiten pflegt der Nutzer selbst (keine fest einprogrammierten Rechtsdaten).
 - DB-Schema v2: Tabellen `hunts`, `sightings`, `species`. Wildarten per `upgrade()` und `on('populate')`.
 - Ansitz wird sofort lokal gespeichert; Sonne/Mond/Kalender lokal (SunCalc), nur Wetter braucht Internet

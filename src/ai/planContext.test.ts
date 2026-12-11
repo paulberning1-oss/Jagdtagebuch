@@ -55,7 +55,7 @@ function input(extra: Partial<PlanContextInput> = {}): PlanContextInput {
   const stands = [sitz, demoSitz]
   const base = { start, env, speciesId: 'rehwild', speciesName: 'Rehwild', facilities, sightings: [], hunts, scentLength: 300, scentWidth: 40, settings: {} }
   return {
-    start, end, speciesId: 'rehwild', speciesName: 'Rehwild', env,
+    start, end, speciesIds: ['rehwild'], speciesName: 'Rehwild', env,
     ratings: rateStands(stands, base),
     facilities, hunts, sightings: [],
     knowledge: DEFAULT_KNOWLEDGE.map((k) => (k.id === DEFAULT_KNOWLEDGE.find((x) => x.speciesId === 'rehwild')!.id ? { ...k, status: 'geprueft' as const } : k)),

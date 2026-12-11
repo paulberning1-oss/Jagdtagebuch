@@ -4,11 +4,11 @@ import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CloudOff, Info, Loader
 import { useMemo, useState } from 'react'
 import { db } from '../db/db'
 import { useSetting } from '../db/settings'
-import { rateStands, type StandRating } from '../domain/assistant'
+import { rateStandsFor, type StandRating } from '../domain/assistant'
 import { weatherCodeText } from '../domain/environment'
 import { typeInfo } from '../domain/facilityTypes'
 import { seasonOverview } from '../domain/knowledge'
-import { FACTOR_LABEL, planWeek, type WeekDay, type WeekPlan, type WeekWindow } from '../domain/weekPlan'
+import { FACTOR_LABEL, planWeekFor, type WeekDay, type WeekPlan, type WeekWindow } from '../domain/weekPlan'
 import { useCalendar, useSeasons, useSpeciesNames } from '../knowledge/hooks'
 import { compass16 } from '../lib/geo'
 import { navigate } from '../lib/router'
@@ -41,7 +41,7 @@ export function WeekPlanPage() {
   const ruleSettings = useSetting('ruleSettings')
   const scentLength = useSetting('scentLength') ?? 300
   const scentWidth = useSetting('scentWidth') ?? 40
-  const { speciesId, speciesName } = useTarget()
+  const { speciesIds, speciesName, names: spNames } = useTarget()
   const [reload, setReload] = useState(0)
   // 7 Tage voraus + 4 Vortage (für Druck-/Temperaturverlauf)
   const forecast = useForecast(center, -4, 7, reload)
@@ -52,31 +52,35 @@ export function WeekPlanPage() {
 
   const plan: WeekPlan | null = useMemo(() => {
     if (!center || !hunts || !sightings || forecast.status === 'loading') return null
-    return planWeek({
+    return planWeekFor(
+      {
       now,
       lat: center.lat,
       lng: center.lng,
-      speciesId,
-      speciesName,
       series: forecast.status === 'ok' ? forecast.series : null,
       source: 'forecast',
       hunts,
       sightings,
       phases: (calendar ?? []).filter((p) => p.active !== false),
-    })
-  }, [center, hunts, sightings, forecast, now, speciesId, speciesName, calendar])
+      },
+      speciesIds,
+      spNames,
+    )
+  }, [center, hunts, sightings, forecast, now, speciesIds, spNames, calendar])
 
   // Jagdzeit laut eigener Tabelle je Tag (null = nichts eingetragen)
   const openOn = useMemo(() => {
     const m = new Map<string, boolean | null>()
-    if (!plan || !seasons || !speciesId) return m
-    const rows = seasons.filter((s) => s.speciesId === speciesId)
+    if (!plan || !seasons || !speciesIds.length) return m
+    // Mehrere Arten: Tag gilt als „Schonzeit“ nur, wenn ALLE gewählten Arten laut Tabelle zu sind
+    const perSpecies = speciesIds.map((id) => seasons.filter((s) => s.speciesId === id))
     for (const d of plan.days) {
-      if (!rows.length) m.set(d.date, null)
-      else m.set(d.date, seasonOverview(rows, fromBerlinLocal(`${d.date}T12:00`).getTime(), names)[0]?.anyOpen ?? null)
+      const t = fromBerlinLocal(`${d.date}T12:00`).getTime()
+      const states = perSpecies.map((rows) => (rows.length ? (seasonOverview(rows, t, names)[0]?.anyOpen ?? null) : null))
+      m.set(d.date, states.some((x) => x === true) ? true : states.every((x) => x === false) ? false : null)
     }
     return m
-  }, [plan, seasons, speciesId, names])
+  }, [plan, seasons, speciesIds, names])
 
   // Bester Sitz je Zeitfenster (Regelwerk + Tagebuch mit dem Wind dieses Fensters)
   const standsFor = useMemo(() => {
@@ -85,11 +89,16 @@ export function WeekPlanPage() {
     for (const w of plan.days.flatMap((d) => d.windows)) {
       m.set(
         w.id,
-        rateStands(stands, { start: w.start, env: w.env, speciesId, speciesName, facilities, sightings, hunts, scentLength, scentWidth, settings: ruleSettings ?? {} }).slice(0, 3),
+        rateStandsFor(
+          stands,
+          { start: w.start, env: w.env, facilities, sightings, hunts, scentLength, scentWidth, settings: ruleSettings ?? {} },
+          w.speciesId ? [w.speciesId] : speciesIds,
+          spNames,
+        ).slice(0, 3),
       )
     }
     return m
-  }, [plan, stands, facilities, hunts, sightings, speciesId, speciesName, scentLength, scentWidth, ruleSettings])
+  }, [plan, stands, facilities, hunts, sightings, speciesIds, spNames, scentLength, scentWidth, ruleSettings])
 
   const top = useMemo(() => (plan ? plan.top.filter((w) => openOn.get(w.day) !== false) : []), [plan, openOn])
   const closedDays = plan ? plan.days.filter((d) => openOn.get(d.date) === false).length : 0
@@ -136,7 +145,7 @@ export function WeekPlanPage() {
 
       {plan && (
         <>
-          {speciesId && closedDays === plan.days.length && (
+          {speciesIds.length > 0 && closedDays === plan.days.length && (
             <p className="card mb-4 border-warn/60 text-warn">
               {speciesName}: laut deiner Jagdzeiten-Tabelle die ganze Woche keine Jagdzeit. Die Zeiten unten zeigen nur, wann das Wild rege ist.
             </p>
@@ -238,6 +247,7 @@ function DayRow({
               <span className="text-[11px] text-ink-dim">
                 {fmtTime(new Date(w.start))}–{fmtTime(new Date(w.end))}
               </span>
+              {w.speciesName && <span className="max-w-full truncate text-[11px] font-semibold text-accent">{w.speciesName}</span>}
             </button>
           )
         })}
@@ -264,6 +274,7 @@ function WindowCard({ w, rank, open, onToggle, stands }: { w: WeekWindow; rank: 
             <Icon className="size-4 shrink-0 text-accent" />
             {windowTitle(w)}
           </span>
+          {w.speciesName && <span className="block text-sm font-semibold text-accent">{w.speciesName}</span>}
           <span className="block text-sm">
             {fmtTime(new Date(w.start))}–{fmtTime(new Date(w.end))} Uhr
             {stands?.[0] && <span className="text-ink-dim"> · {stands[0].stand.name || typeInfo(stands[0].stand.type).label}</span>}

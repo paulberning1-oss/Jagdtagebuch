@@ -110,6 +110,9 @@ export interface WeekWindow {
   /** Bedingungen des Fensters (für Sitz-Bewertung und Anzeige) */
   env: HuntEnv
   solunar: SolunarPeriod[]
+  /** Bei mehreren Zielwildarten: für welche Art dieses Fenster gilt */
+  speciesId?: string
+  speciesName?: string
 }
 
 export interface WeekDay {
@@ -666,6 +669,38 @@ export function planWeek(input: WeekInput): WeekPlan {
       `Störungsdruck aus deinem Tagebuch: Wochenende/Feiertag ${ctx.diary.busy != null ? `${Math.round(ctx.diary.busy * 100)} %` : 'zu wenig Daten'}, Werktag ${ctx.diary.quiet != null ? `${Math.round(ctx.diary.quiet * 100)} %` : 'zu wenig Daten'} der Ansitze mit Störung.`,
     )
   return { days: outDays, top, hasWeather: !!tb, notes }
+}
+
+/**
+ * Mehrere Zielwildarten: Wochenplan je Art, je Tag und Fensterart (Morgen/Abend/Nacht) das beste Fenster
+ * (mit Wildart); „beste Zeiträume“ aus allen Arten. Bei 0 oder 1 Art wie `planWeek`.
+ */
+export function planWeekFor(input: Omit<WeekInput, 'speciesId' | 'speciesName'>, ids: string[], names: Map<string, string>): WeekPlan {
+  if (ids.length <= 1) {
+    const id = ids[0] ?? null
+    return planWeek({ ...input, speciesId: id, speciesName: id ? (names.get(id) ?? id) : 'Wild' })
+  }
+  const plans = ids.map((id) => {
+    const name = names.get(id) ?? id
+    const p = planWeek({ ...input, speciesId: id, speciesName: name })
+    for (const d of p.days) for (const w of d.windows) Object.assign(w, { speciesId: id, speciesName: name })
+    return p
+  })
+  const days = plans[0].days.map((d, i) => {
+    const best = new Map<WindowKind, WeekWindow>()
+    for (const p of plans)
+      for (const w of p.days[i]?.windows ?? []) {
+        const prev = best.get(w.kind)
+        if (!prev || w.score > prev.score) best.set(w.kind, w)
+      }
+    const windows = [...best.values()].sort((a, b) => a.start - b.start)
+    return { ...d, windows }
+  })
+  const top = days
+    .flatMap((d) => d.windows)
+    .sort((a, b) => b.score - a.score || a.start - b.start)
+    .slice(0, 5)
+  return { days, top, hasWeather: plans[0].hasWeather, notes: plans[0].notes }
 }
 
 function daySummary(tb: Table | null, d: DayCtx): string {

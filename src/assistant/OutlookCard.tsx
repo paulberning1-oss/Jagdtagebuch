@@ -37,16 +37,18 @@ export function OutlookCard({
   center,
   env,
   manualWind,
-  speciesId,
+  speciesIds,
   speciesName,
 }: {
   start: number
   center: LatLng | null
   env: HuntEnv | null
   manualWind: boolean
-  speciesId: string | null
+  /** Gewählte Zielwildarten ([] = Meine Wildarten) */
+  speciesIds: string[]
   speciesName: string
 }) {
+  const speciesId = speciesIds[0] ?? null
   const calendar = useCalendar()
   const knowledge = useKnowledge()
   const seasons = useSeasons()
@@ -66,7 +68,7 @@ export function OutlookCard({
       time: start,
       lat: center.lat,
       lng: center.lng,
-      speciesIds: speciesId ? [speciesId] : [...mine],
+      speciesIds: speciesIds.length ? speciesIds : [...mine],
       names,
       env,
       manualWind,
@@ -77,7 +79,7 @@ export function OutlookCard({
       sightings,
       hunts,
     }
-  }, [center, calendar, knowledge, seasons, sightings, hunts, start, speciesId, mine, names, env, manualWind, forecast])
+  }, [center, calendar, knowledge, seasons, sightings, hunts, start, speciesIds, mine, names, env, manualWind, forecast])
   const outlook = useMemo(() => (input ? buildOutlook(input) : null), [input])
   // Klartext für „KI fasst zusammen“: Testdaten nur mit „Testdaten mitschicken“, Ungeprüftes nur auf Wunsch
   const kiText = useMemo(() => {
@@ -85,9 +87,9 @@ export function OutlookCard({
     const o = kiDemo ? buildOutlook({ ...input, includeDemo: true }) : outlook
     return outlookToText(o, {
       includeUnverified: kiUnverified,
-      title: `Zukunftsbericht für ${speciesId ? speciesName : 'die eigenen Wildarten'}, geplant ${fmtDate(new Date(start))}, ${fmtTime(new Date(start))} Uhr${kiDemo ? ' (ACHTUNG: enthält Testdaten)' : ''}`,
+      title: `Zukunftsbericht für ${speciesIds.length ? speciesName : 'die eigenen Wildarten'}, geplant ${fmtDate(new Date(start))}, ${fmtTime(new Date(start))} Uhr${kiDemo ? ' (ACHTUNG: enthält Testdaten)' : ''}`,
     })
-  }, [input, outlook, kiDemo, kiUnverified, speciesId, speciesName, start])
+  }, [input, outlook, kiDemo, kiUnverified, speciesIds, speciesName, start])
 
   if (!center) return null
   return (
@@ -97,7 +99,7 @@ export function OutlookCard({
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold">Zukunftsbericht</h2>
           <p className="text-sm text-ink-dim">
-            {speciesId ? speciesName : 'Meine Wildarten'} · {fmtDate(new Date(start))}, {fmtTime(new Date(start))} Uhr
+            {speciesIds.length ? speciesName : 'Meine Wildarten'} · {fmtDate(new Date(start))}, {fmtTime(new Date(start))} Uhr
           </p>
         </div>
       </div>
@@ -140,7 +142,7 @@ export function OutlookCard({
         </button>
       </div>
       <p className="mt-1 text-xs text-ink-dim">Jagdzeiten nur aus deiner eigenen Tabelle – maßgeblich ist das Jagdrecht deines Bundeslandes.</p>
-      {kiText && <KiSummary text={kiText} resultKey={`${start}|${speciesId}|${kiDemo}|${kiUnverified}`} />}
+      {kiText && <KiSummary text={kiText} resultKey={`${start}|${speciesIds.join(',')}|${kiDemo}|${kiUnverified}`} />}
     </section>
   )
 }

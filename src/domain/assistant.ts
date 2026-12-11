@@ -28,8 +28,24 @@ export interface Outcome {
  * erlegt 100 · Anblick 70 (ab 3 Stück 80) · nur anderes Wild 35 · nichts 10.
  * Eine eigene Sterne-Bewertung fließt zu 30 % mit ein.
  */
-export function outcomeOf(h: Hunt, huntSightings: Sighting[], speciesId: string | null): Outcome {
-  const match = (id: string) => !speciesId || id === speciesId
+/** Zielwildart(en): eine Kennung, eine Liste (eine davon reicht) oder null/[] = jede Wildart */
+export type Target = string | readonly string[] | null
+
+export function matchTarget(target: Target): (id: string) => boolean {
+  if (!target || !target.length) return () => true
+  if (typeof target === 'string') return (id) => id === target
+  const set = new Set(target)
+  return (id) => set.has(id)
+}
+
+/** Auswahl im Assistenten: neue Mehrfachauswahl, sonst die alte Einzel-Einstellung ('alle' = []) */
+export function targetIdsFrom(ids: string[] | null | undefined, old: string | null | undefined): string[] {
+  if (ids) return ids
+  return !old || old === 'alle' ? [] : [old]
+}
+
+export function outcomeOf(h: Hunt, huntSightings: Sighting[], speciesId: Target): Outcome {
+  const match = matchTarget(speciesId)
   let kind: OutcomeKind = 'nichts'
   let score = 10
   if (h.kills.some((k) => match(k.speciesId))) {
@@ -97,9 +113,11 @@ export interface StandRating {
   rules: number
   reasons: Reason[]
   own: OwnData
+  /** Bei mehreren Zielwildarten: für welche Art dieser Sitz am besten passt (Punkte und Gründe gelten für sie) */
+  bestFor?: string
 }
 
-export function ownDataFor(stand: Facility, env: HuntEnv, hunts: Hunt[], byHunt: Map<string, Sighting[]>, speciesId: string | null, before: number): OwnData {
+export function ownDataFor(stand: Facility, env: HuntEnv, hunts: Hunt[], byHunt: Map<string, Sighting[]>, speciesId: Target, before: number): OwnData {
   let n = 0
   let sum = 0
   let total = 0
@@ -140,6 +158,24 @@ export function rateStands(stands: Facility[], ctx: RuleContext): StandRating[] 
     .sort((a, b) => b.score - a.score)
 }
 
+/**
+ * Mehrere Zielwildarten (Wunsch des Nutzers 11.12.2026): je Art bewerten, je Sitz zählt der beste Wert
+ * („Sitz gut für Reh ODER Sau“), mit `bestFor`. Bei 0 oder 1 Art wie `rateStands`.
+ */
+export function rateStandsFor(stands: Facility[], ctx: Omit<RuleContext, 'speciesId' | 'speciesName'>, ids: string[], names: Map<string, string>): StandRating[] {
+  if (ids.length <= 1) {
+    const id = ids[0] ?? null
+    return rateStands(stands, { ...ctx, speciesId: id, speciesName: id ? (names.get(id) ?? id) : undefined })
+  }
+  const best = new Map<string, StandRating>()
+  for (const id of ids)
+    for (const r of rateStands(stands, { ...ctx, speciesId: id, speciesName: names.get(id) ?? id })) {
+      const prev = best.get(r.stand.id)
+      if (!prev || r.score > prev.score) best.set(r.stand.id, { ...r, bestFor: id })
+    }
+  return [...best.values()].sort((a, b) => b.score - a.score)
+}
+
 // ---------- Statistik ----------
 
 export interface StatRow {
@@ -178,7 +214,7 @@ const PERIODS: DayPeriod[] = ['Morgen', 'Tag', 'Abend', 'Nacht']
 const TRENDS: PressureTrend[] = ['steigend', 'gleichbleibend', 'fallend']
 
 /** Statistik der eigenen Ansitze, gruppiert nach Sitz, Tageszeit, Wind, Mond, Luftdruck oder Monat */
-export function huntStats(hunts: Hunt[], sightings: Sighting[], speciesId: string | null, group: StatGroup, stands: Facility[] = []): StatRow[] {
+export function huntStats(hunts: Hunt[], sightings: Sighting[], speciesId: Target, group: StatGroup, stands: Facility[] = []): StatRow[] {
   const byHunt = groupByHunt(sightings)
   const done = hunts.filter((h) => h.status === 'done').map((h) => ({ h, o: outcomeOf(h, byHunt.get(h.id) ?? [], speciesId) }))
   const groups = new Map<string, { label: string; list: typeof done }>()
@@ -222,7 +258,7 @@ export function huntStats(hunts: Hunt[], sightings: Sighting[], speciesId: strin
  * Bester Wind je Sitz aus den eigenen Ansitzen: höchste Anblick-Quote (bei Gleichstand höherer Ø-Erfolg),
  * mind. 2 Ansitze je Richtung. Ohne einen einzigen Anblick gibt es keinen „besten“ Wind.
  */
-export function bestWindFor(standId: string, hunts: Hunt[], sightings: Sighting[], speciesId: string | null) {
+export function bestWindFor(standId: string, hunts: Hunt[], sightings: Sighting[], speciesId: Target) {
   const rows = huntStats(
     hunts.filter((h) => h.standId === standId),
     sightings,

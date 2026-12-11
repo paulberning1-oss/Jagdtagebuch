@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { Chip } from '../components/ui'
 import { db, type Facility } from '../db/db'
-import { setSetting, useSetting } from '../db/settings'
+import { getSetting, setSetting, useSetting } from '../db/settings'
+import { targetIdsFrom } from '../domain/assistant'
 import { typeInfo } from '../domain/facilityTypes'
 import { useSpecies } from '../journal/hooks'
 import { HUNT_WEATHER_VARS } from '../domain/environment'
@@ -15,17 +16,40 @@ export function useStands(): Facility[] | undefined {
   return useLiveQuery(async () => (await db.facilities.toArray()).filter((f) => typeInfo(f.type).isStand && f.geometry.type === 'Point'), [])
 }
 
-/** Zielwildart – Auswahl als wischbare Zeile (gilt für Assistent und Wochenplan) */
+/** Gewählte Zielwildarten ([] = alle), nur Arten aus der eigenen Liste */
+function useSelectedIds(): string[] {
+  const species = useSpecies()
+  const ids = useSetting('assistantSpeciesIds')
+  const old = useSetting('assistantSpecies')
+  return useMemo(() => {
+    const known = new Set(species.map((s) => s.id))
+    return targetIdsFrom(ids, old ?? 'rehwild').filter((id) => known.has(id))
+  }, [ids, old, species])
+}
+
+// Änderungen nacheinander aus dem gespeicherten Stand rechnen (schnelles Tippen darf keine Auswahl verlieren)
+let pending: Promise<unknown> = Promise.resolve()
+function changeTargets(f: (cur: string[]) => string[]) {
+  pending = pending.then(async () => {
+    const cur = targetIdsFrom(await getSetting('assistantSpeciesIds'), await getSetting('assistantSpecies'))
+    await setSetting('assistantSpeciesIds', f(cur))
+  })
+  return pending
+}
+
+/** Zielwildarten – Mehrfachauswahl als wischbare Zeile (gilt für Assistent und Wochenplan).
+ *  Antippen schaltet eine Art ein/aus; „Alle“ hebt die Auswahl auf. */
 export function SpeciesPicker() {
   const species = useSpecies()
-  const value = useSetting('assistantSpecies') ?? 'rehwild'
+  const ids = useSelectedIds()
+  const toggle = (id: string) => changeTargets((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
   return (
-    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 whitespace-nowrap [&>*]:shrink-0">
-      <Chip active={value === 'alle'} onClick={() => setSetting('assistantSpecies', 'alle')}>
+    <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 whitespace-nowrap [&>*]:shrink-0" role="group" aria-label="Zielwildarten (mehrere möglich)">
+      <Chip active={!ids.length} onClick={() => changeTargets(() => [])}>
         Alle
       </Chip>
       {species.map((s) => (
-        <Chip key={s.id} active={value === s.id} onClick={() => setSetting('assistantSpecies', s.id)}>
+        <Chip key={s.id} active={ids.includes(s.id)} onClick={() => toggle(s.id)}>
           {s.name}
         </Chip>
       ))}
@@ -33,11 +57,16 @@ export function SpeciesPicker() {
   )
 }
 
+const joinNames = (n: string[]) => (n.length <= 1 ? (n[0] ?? '') : `${n.slice(0, -1).join(', ')} und ${n[n.length - 1]}`)
+
+/** Zielwildarten: `speciesIds` ([] = alle), `speciesId` nur bei genau einer Art, `speciesName` = Namen verbunden */
 export function useTarget() {
   const species = useSpecies()
-  const value = useSetting('assistantSpecies') ?? 'rehwild'
-  const speciesId = value === 'alle' ? null : value
-  return { speciesId, speciesName: species.find((s) => s.id === speciesId)?.name ?? 'Wild' }
+  const speciesIds = useSelectedIds()
+  const names = useMemo(() => new Map(species.map((s) => [s.id, s.name])), [species])
+  const speciesId = speciesIds.length === 1 ? speciesIds[0] : null
+  const speciesName = speciesIds.length ? joinNames(speciesIds.map((id) => names.get(id) ?? id)) : 'Wild'
+  return { speciesIds, speciesId, speciesName, names }
 }
 
 export const scoreColor = (s: number) => (s >= 70 ? 'bg-good text-bg' : s >= 45 ? 'bg-hint text-bg' : 'bg-warn text-bg')

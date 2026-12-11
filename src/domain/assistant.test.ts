@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Facility } from '../db/db'
 import { destination, toPos, type LatLng } from '../lib/geo'
 import { fromBerlinLocal } from '../lib/time'
-import { huntStats, outcomeOf, rateStands, similarity } from './assistant'
+import { huntStats, outcomeOf, rateStands, rateStandsFor, similarity, targetIdsFrom } from './assistant'
 import { computeLocalEnv } from './environment'
 import type { Hunt, HuntEnv, Sighting, WeatherEnv } from './hunt'
 import { evaluateRules, ruleScore, type RuleContext } from './rules'
@@ -239,5 +239,38 @@ describe('Statistik', () => {
     expect(o.hunts).toBe(2)
     expect(o.anblickQuote).toBe(50)
     expect(rows.find((r) => r.key === 'W')!.anblickQuote).toBe(0)
+  })
+})
+
+describe('Mehrere Zielwildarten', () => {
+  const h = hunt('h', 'sitz', env(90))
+  it('Anblick zählt, wenn eine der gewählten Arten dabei ist', () => {
+    expect(outcomeOf(h, [sighting('h', 'rehwild')], ['rehwild', 'schwarzwild']).kind).toBe('anblick')
+    expect(outcomeOf(h, [sighting('h', 'fuchs')], ['rehwild', 'schwarzwild']).kind).toBe('anderes')
+    expect(outcomeOf(h, [sighting('h', 'fuchs')], []).kind).toBe('anblick')
+  })
+  it('Sitze: bester Wert der gewählten Arten, mit Wildart', () => {
+    const stand2 = facility('sitz2', 'kanzel', destination(STAND, 0, 400), { bearing: 180, fieldWidth: 90 })
+    const c = ctx(env(250, {}, fromBerlinLocal('2026-05-10T21:30').getTime(), fromBerlinLocal('2026-05-10T23:30').getTime()), [...all, stand2])
+    const names = new Map([['rehwild', 'Rehwild'], ['schwarzwild', 'Schwarzwild']])
+    const multi = rateStandsFor([stand, stand2], c, ['rehwild', 'schwarzwild'], names)
+    const reh = rateStands([stand, stand2], { ...c, speciesId: 'rehwild' })
+    const sau = rateStands([stand, stand2], { ...c, speciesId: 'schwarzwild', speciesName: 'Schwarzwild' })
+    for (const r of multi) {
+      const a = reh.find((x) => x.stand.id === r.stand.id)!.score
+      const b = sau.find((x) => x.stand.id === r.stand.id)!.score
+      expect(r.score).toBe(Math.max(a, b))
+      expect(r.bestFor).toBe(b > a ? 'schwarzwild' : 'rehwild')
+    }
+    expect(multi[0].score).toBeGreaterThanOrEqual(multi[1].score)
+    // eine Art: wie bisher, ohne bestFor
+    const one = rateStandsFor([stand], c, ['rehwild'], names)
+    expect(one[0].score).toBe(reh.find((x) => x.stand.id === 'sitz')!.score)
+    expect(one[0].bestFor).toBeUndefined()
+  })
+  it('alte Einstellung wird übernommen', () => {
+    expect(targetIdsFrom(null, 'rehwild')).toEqual(['rehwild'])
+    expect(targetIdsFrom(null, 'alle')).toEqual([])
+    expect(targetIdsFrom(['fuchs'], 'rehwild')).toEqual(['fuchs'])
   })
 })

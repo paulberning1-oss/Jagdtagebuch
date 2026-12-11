@@ -10,7 +10,7 @@ import { OutlookCard } from '../assistant/OutlookCard'
 import { Chip, useToast } from '../components/ui'
 import { db } from '../db/db'
 import { setSetting, useSetting } from '../db/settings'
-import { bestWindFor, huntStats, OWN_DATA_HALF, rateStands, type StandRating, type StatGroup } from '../domain/assistant'
+import { bestWindFor, huntStats, OWN_DATA_HALF, rateStandsFor, type StandRating, type StatGroup } from '../domain/assistant'
 import { typeInfo } from '../domain/facilityTypes'
 import type { HuntEnv } from '../domain/hunt'
 import { RULES, STRENGTHS, type RuleSettings } from '../domain/rules'
@@ -64,7 +64,7 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
   const ruleSettings = useSetting('ruleSettings')
   const scentLength = useSetting('scentLength') ?? 300
   const scentWidth = useSetting('scentWidth') ?? 40
-  const { speciesId, speciesName } = useTarget()
+  const { speciesIds, speciesName, names } = useTarget()
 
   const [preset, setPreset] = useState<Preset>(initialTime ? 'frei' : 'abend')
   const [custom, setCustom] = useState(() => initialTime ?? toBerlinLocal(new Date()))
@@ -85,26 +85,20 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
   }, [preset, custom, nowAt, center])
   const eveningDay = center ? dayLabel(eveningStart(center.lat, center.lng)) : null
   const morningDay = center ? dayLabel(morningStart(center.lat, center.lng)) : null
-  const durationMin = speciesId === 'schwarzwild' || speciesId === 'fuchs' ? 180 : 120
+  const durationMin = speciesIds.some((id) => id === 'schwarzwild' || id === 'fuchs') ? 180 : 120
   const end = start + durationMin * 60000
 
   const { env, weather } = usePlanConditions(center, start, end, manualWind)
 
   const ratings = useMemo(() => {
     if (!env || !stands || !facilities || !hunts || !sightings) return null
-    return rateStands(stands, {
-      start,
-      env,
-      speciesId,
-      speciesName,
-      facilities,
-      sightings,
-      hunts,
-      scentLength,
-      scentWidth,
-      settings: ruleSettings ?? {},
-    })
-  }, [env, stands, facilities, hunts, sightings, start, speciesId, speciesName, scentLength, scentWidth, ruleSettings])
+    return rateStandsFor(
+      stands,
+      { start, env, facilities, sightings, hunts, scentLength, scentWidth, settings: ruleSettings ?? {} },
+      speciesIds,
+      names,
+    )
+  }, [env, stands, facilities, hunts, sightings, start, speciesIds, names, scentLength, scentWidth, ruleSettings])
 
   if (stands === undefined) return <p className="text-ink-dim">Lade…</p>
   if (!stands.length) {
@@ -154,7 +148,7 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
         {env && <ConditionsView env={env} weather={weather} manualWind={manualWind} setManualWind={setManualWind} />}
       </section>
 
-      <OutlookCard start={start} center={center} env={env} manualWind={manualWind != null} speciesId={speciesId} speciesName={speciesName} />
+      <OutlookCard start={start} center={center} env={env} manualWind={manualWind != null} speciesIds={speciesIds} speciesName={speciesName} />
 
       <button className="btn btn-primary mb-4 w-full" onClick={() => navigate('assistent', 'woche')}>
         <CalendarRange /> Beste Zeiten der nächsten 7 Tage
@@ -163,7 +157,7 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
       <KiRecommendation
         start={start}
         end={end}
-        speciesId={speciesId}
+        speciesIds={speciesIds}
         speciesName={speciesName}
         env={env}
         ratings={ratings}
@@ -183,7 +177,8 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
             open={open === r.stand.id}
             onToggle={() => setOpen(open === r.stand.id ? null : r.stand.id)}
             canStart={Math.abs(start - Date.now()) < 90 * 60000}
-            bestWind={hunts && sightings ? bestWindFor(r.stand.id, hunts, sightings, speciesId) : null}
+            bestWind={hunts && sightings ? bestWindFor(r.stand.id, hunts, sightings, r.bestFor ?? speciesIds) : null}
+            bestForName={speciesIds.length > 1 && r.bestFor ? (names.get(r.bestFor) ?? r.bestFor) : null}
           />
         ))}
       </div>
@@ -245,6 +240,7 @@ function RatingCard({
   onToggle,
   canStart,
   bestWind,
+  bestForName,
 }: {
   rank: number
   r: StandRating
@@ -252,6 +248,8 @@ function RatingCard({
   onToggle: () => void
   canStart: boolean
   bestWind: ReturnType<typeof bestWindFor>
+  /** Bei mehreren Zielwildarten: für welche Art dieser Sitz am besten passt */
+  bestForName: string | null
 }) {
   const toast = useToast()
   const top = r.reasons.slice(0, 2)
@@ -264,6 +262,7 @@ function RatingCard({
             {rank}. {r.stand.name || typeInfo(r.stand.type).label}
             {r.stand.demo && <span className="ml-2 text-xs font-normal text-ink-dim">Beispiel</span>}
           </span>
+          {bestForName && <span className="block text-sm font-semibold text-accent">am besten für {bestForName}</span>}
           <span className="block text-sm text-ink-dim">
             {top.map((x) => `${x.points > 0 ? '+' : '−'} ${shortText(x.text)}`).join(' · ') || typeInfo(r.stand.type).label}
           </span>
@@ -353,7 +352,7 @@ function Statistics() {
   const hunts = useLiveQuery(() => db.hunts.toArray(), [])
   const sightings = useLiveQuery(() => db.sightings.toArray(), [])
   const stands = useStands()
-  const { speciesId, speciesName } = useTarget()
+  const { speciesIds, speciesName } = useTarget()
   const [group, setGroup] = useState<StatGroup>('sitz')
   const [standId, setStandId] = useState<string>('alle')
   const filtered = useMemo(
@@ -361,8 +360,8 @@ function Statistics() {
     [hunts, group, standId],
   )
   const rows = useMemo(
-    () => (filtered && sightings ? huntStats(filtered, sightings, speciesId, group, stands ?? []) : []),
-    [filtered, sightings, speciesId, group, stands],
+    () => (filtered && sightings ? huntStats(filtered, sightings, speciesIds, group, stands ?? []) : []),
+    [filtered, sightings, speciesIds, group, stands],
   )
   // Nur Sitze mit Ansitzen zur Auswahl
   const standsWithHunts = useMemo(() => (stands ?? []).filter((s) => hunts?.some((h) => h.standId === s.id)), [stands, hunts])
@@ -393,7 +392,7 @@ function Statistics() {
         </div>
       )}
       <p className="mb-3 text-sm text-ink-dim">
-        {done.length} Ansitze{demo ? ` (davon ${demo} Testdaten)` : ''}. Anblick = {speciesId ? speciesName : 'irgendein Wild'} gesehen oder erlegt.
+        {done.length} Ansitze{demo ? ` (davon ${demo} Testdaten)` : ''}. Anblick = {speciesIds.length ? speciesName : 'irgendein Wild'} gesehen oder erlegt.
       </p>
       {!rows.length && <p className="card text-ink-dim">Noch keine passenden Ansitze im Tagebuch.</p>}
       <div className="grid gap-2 pb-4">
