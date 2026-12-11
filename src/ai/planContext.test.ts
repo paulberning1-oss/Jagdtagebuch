@@ -89,7 +89,8 @@ describe('KI-Kontext für die Ansitzempfehlung', () => {
 
   it('Jagdwissen nur geprüft – ungeprüftes nur auf Wunsch und markiert', () => {
     const off = buildPlanContext(input())
-    expect(off.counts.knowledge).toBe(1)
+    // 1 geprüfter Abschnitt aus dem Test + 3 Abschuss-Regeln des Nutzers (Rehwild, ab Werk geprüft)
+    expect(off.counts.knowledge).toBe(4)
     expect(off.context).toContain('[geprüft]')
     expect(off.context).not.toContain('UNGEPRÜFT')
     const on = buildPlanContext(input({ includeUnverified: true }))

@@ -21,6 +21,7 @@ export const DEFAULT_PHASES: PhaseDef[] = [
   { speciesId: 'rehwild', label: 'Fegezeit', from: '03-15', to: '05-31' },
   { speciesId: 'rehwild', label: 'Haarwechsel (Sommerhaar)', from: '04-15', to: '06-15' },
   { speciesId: 'rehwild', label: 'Setzzeit', from: '05-01', to: '06-30' },
+  { speciesId: 'rehwild', label: 'Säugezeit (Kitze werden gesäugt)', from: '05-01', to: '12-09' },
   { speciesId: 'rehwild', label: 'Blattzeit', from: '07-15', to: '08-15' },
   { speciesId: 'rehwild', label: 'Haarwechsel (Winterhaar)', from: '09-01', to: '10-15' },
   { speciesId: 'rehwild', label: 'Gehörnabwurf', from: '10-15', to: '12-31' },
@@ -28,17 +29,20 @@ export const DEFAULT_PHASES: PhaseDef[] = [
   // Schwarzwild
   { speciesId: 'schwarzwild', label: 'Rauschzeit', from: '11-01', to: '01-31' },
   { speciesId: 'schwarzwild', label: 'Frischzeit', from: '02-01', to: '04-30' },
+  { speciesId: 'schwarzwild', label: 'Säugezeit (Frischlinge werden gesäugt)', from: '02-01', to: '07-31' },
   { speciesId: 'schwarzwild', label: 'Sauen im Getreide/Mais', from: '06-15', to: '09-30' },
   { speciesId: 'schwarzwild', label: 'Mast (Eicheln/Bucheckern)', from: '09-15', to: '12-31' },
   // Rotwild
   { speciesId: 'rotwild', label: 'Geweihabwurf', from: '02-15', to: '04-30' },
   { speciesId: 'rotwild', label: 'Kolbenzeit (Geweih im Bast)', from: '03-01', to: '07-31' },
   { speciesId: 'rotwild', label: 'Setzzeit', from: '05-15', to: '06-30' },
+  { speciesId: 'rotwild', label: 'Säugezeit (Kälber werden gesäugt)', from: '05-15', to: '01-31' },
   { speciesId: 'rotwild', label: 'Fegen', from: '07-15', to: '08-31' },
   { speciesId: 'rotwild', label: 'Brunft', from: '09-10', to: '10-15' },
   // Damwild
   { speciesId: 'damwild', label: 'Geweihabwurf', from: '04-01', to: '05-15' },
   { speciesId: 'damwild', label: 'Setzzeit', from: '06-01', to: '06-30' },
+  { speciesId: 'damwild', label: 'Säugezeit (Kälber werden gesäugt)', from: '06-01', to: '01-15' },
   { speciesId: 'damwild', label: 'Fegen', from: '08-15', to: '09-15' },
   { speciesId: 'damwild', label: 'Brunft', from: '10-15', to: '11-15' },
   // Raubwild
@@ -58,9 +62,11 @@ export const DEFAULT_PHASES: PhaseDef[] = [
   // Weiteres Schalenwild
   { speciesId: 'sikawild', label: 'Geweihabwurf', from: '04-01', to: '05-15' },
   { speciesId: 'sikawild', label: 'Setzzeit', from: '06-01', to: '06-30' },
+  { speciesId: 'sikawild', label: 'Säugezeit (Kälber werden gesäugt)', from: '06-01', to: '01-15' },
   { speciesId: 'sikawild', label: 'Fegen', from: '08-15', to: '09-15' },
   { speciesId: 'sikawild', label: 'Brunft', from: '10-01', to: '11-15' },
   { speciesId: 'muffelwild', label: 'Lammzeit', from: '03-15', to: '05-15' },
+  { speciesId: 'muffelwild', label: 'Säugezeit (Lämmer werden gesäugt)', from: '03-15', to: '10-31' },
   { speciesId: 'muffelwild', label: 'Brunft', from: '10-15', to: '12-15' },
   { speciesId: 'gamswild', label: 'Setzzeit', from: '05-15', to: '06-15' },
   { speciesId: 'gamswild', label: 'Brunft', from: '11-01', to: '12-15' },
@@ -206,7 +212,8 @@ export const phaseLabel = (p: PhaseDef, names?: Map<string, string>) =>
 
 /**
  * Phasen, die zum Datum passen. Mit Zielwildarten: deren Phasen zuerst, dann allgemeine,
- * dann die übrigen Wildarten. Ausgeschaltete Phasen (`active: false`) fehlen.
+ * dann die übrigen Wildarten; innerhalb davon kurze (besondere) Phasen vor langen (z. B. Blattzeit vor Säugezeit).
+ * Ausgeschaltete Phasen (`active: false`) fehlen.
  */
 export function suggestPhases(
   time: number,
@@ -216,5 +223,9 @@ export function suggestPhases(
 ): string[] {
   const active = defs.filter((p) => p.active !== false && inPhase(p, time))
   const rank = (p: PhaseDef) => (p.speciesId && speciesIds.includes(p.speciesId) ? 0 : p.speciesId == null ? 1 : 2)
-  return [...new Set([...active].sort((a, b) => rank(a) - rank(b)).map((p) => phaseLabel(p, names)))]
+  const len = (p: PhaseDef) => {
+    const d = md(p.to) - md(p.from)
+    return d >= 0 ? d : d + 1231
+  }
+  return [...new Set([...active].sort((a, b) => rank(a) - rank(b) || len(a) - len(b)).map((p) => phaseLabel(p, names)))]
 }

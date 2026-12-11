@@ -17,10 +17,12 @@ import { suggestPhases } from './phases'
 const day = (d: string) => fromBerlinLocal(`${d}T12:00`).getTime()
 
 describe('Jagdwissen & Jagdkalender', () => {
-  it('Vorschläge haben eindeutige Kennungen und sind ungeprüft', () => {
+  it('Vorschläge haben eindeutige Kennungen und sind ungeprüft (außer Wissen des Nutzers)', () => {
     for (const list of [DEFAULT_KNOWLEDGE, DEFAULT_CALENDAR]) {
       expect(new Set(list.map((x) => x.id)).size).toBe(list.length)
-      expect(list.every((x) => x.status === 'ungeprueft' && isDefaultId(x.id))).toBe(true)
+      expect(list.every((x) => isDefaultId(x.id))).toBe(true)
+      // „geprüft“ ab Werk nur, was der Nutzer selbst gesagt hat
+      expect(list.every((x) => x.status === 'ungeprueft' || ('source' in x && x.source === 'eigenes Wissen'))).toBe(true)
     }
     // Startwissen für jede Haupt-Wildart
     for (const s of ['rehwild', 'schwarzwild', 'rotwild', 'damwild', 'fuchs']) {

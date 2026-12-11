@@ -302,7 +302,99 @@ const GENERAL: Topic[] = [
 const build = (speciesId: string | null, list: Topic[]): KnowledgeEntry[] =>
   list.map(([topic, title, text], i) => ({ id: `w:${speciesId ?? 'allg'}:${topic}`, speciesId, title, text, status: 'ungeprueft', order: i }))
 
+// ---------- Äsungsrhythmus und Abschuss-Hinweise (für den Zukunftsbericht im Assistenten) ----------
+
+type Extra = Omit<KnowledgeEntry, 'id' | 'speciesId' | 'order' | 'status'> & { topic: string; status?: KnowledgeEntry['status'] }
+
+const EXTRA: Record<string, Extra[]> = {
+  rehwild: [
+    {
+      topic: 'aesungsrhythmus',
+      title: 'Äsungsrhythmus',
+      text:
+        'Rehwild ist ein „Konzentratselektierer“ mit kleinem Pansen: Es äst über Tag und Nacht verteilt etwa 8–12-mal, ' +
+        'dazwischen wird wiedergekäut. Die Hauptaustrittszeiten liegen in der Dämmerung.\n' +
+        'Im Winter fährt Rehwild den Stoffwechsel herunter: weniger, kürzere Äsungsperioden, längere Ruhephasen, oft auch tagsüber bei Sonne auf den Feldern.',
+    },
+    {
+      topic: 'abschuss-ricken',
+      title: 'Abschuss: Ricken erst ab Mitte Dezember',
+      text:
+        'Ricken nicht schon im November erlegen – sie säugen dann oft noch. Mit den Ricken meist erst zwischen dem 10. und 15. Dezember anfangen. ' +
+        'Vorher Kitze und Schmalrehe bejagen.',
+      source: 'eigenes Wissen',
+      status: 'geprueft',
+      from: '09-01',
+      to: '12-09',
+    },
+    {
+      topic: 'abschuss-ricken-frei',
+      title: 'Abschuss: Ricken jetzt bejagen',
+      text: 'Ab etwa 10.–15. Dezember säugen die Ricken kaum noch – jetzt mit den Ricken anfangen (nur in der Jagdzeit deiner Tabelle). Vorher das Kitz, dann die Ricke.',
+      source: 'eigenes Wissen',
+      status: 'geprueft',
+      from: '12-10',
+      to: '01-31',
+    },
+    {
+      topic: 'abschuss-kitz',
+      title: 'Abschuss: Ricke mit zwei Kitzen',
+      text: 'Kommt eine Ricke mit zwei Kitzen, ein Kitz erlegen – damit das andere bessere Chancen hat, gut über den Winter zu kommen.',
+      source: 'eigenes Wissen',
+      status: 'geprueft',
+      from: '09-01',
+      to: '02-28',
+    },
+  ],
+  schwarzwild: [
+    {
+      topic: 'aesungsrhythmus',
+      title: 'Aktivität und Fraß',
+      text:
+        'Sauen sind bei Jagddruck fast nur nachts aktiv: Sie verlassen den Einstand meist nach Einbruch der Dunkelheit und ziehen weite Strecken zur Fraßstelle. ' +
+        'In ruhigen Revieren auch in der Dämmerung. Bei Mast (Eicheln/Bucheckern) bleiben sie im Wald und kommen seltener an Kirrung und Feld.',
+    },
+    {
+      topic: 'abschuss',
+      title: 'Abschuss: führende Bachen schonen',
+      text: 'Frischlinge und Überläufer vor Bachen. Nie eine führende Bache erlegen – vorher sicher ansprechen, ob Frischlinge folgen. In der Rotte zuerst die schwächsten Stücke.',
+    },
+  ],
+  rotwild: [
+    {
+      topic: 'aesungsrhythmus',
+      title: 'Äsungsrhythmus',
+      text: 'Rotwild äst über den Tag verteilt in mehreren Perioden (etwa 5–7), bei Störung fast nur nachts. Im Winter wird der Stoffwechsel stark heruntergefahren, das Wild steht viel.',
+    },
+    {
+      topic: 'abschuss',
+      title: 'Abschuss: Kalb vor Alttier',
+      text: 'Beim Kahlwild zuerst das Kalb, dann das Alttier („Kalb vor Alttier“). Ein führendes Alttier nie ohne sein Kalb erlegen.',
+      from: '08-01',
+      to: '01-31',
+    },
+  ],
+  damwild: [
+    {
+      topic: 'aesungsrhythmus',
+      title: 'Äsungsrhythmus',
+      text: 'Damwild äst in mehreren Perioden über Tag und Nacht, gern auf offenen Flächen in der Dämmerung. In Rudeln, im Winter mit längeren Ruhephasen.',
+    },
+    {
+      topic: 'abschuss',
+      title: 'Abschuss: Kalb vor Alttier',
+      text: 'Beim Kahlwild zuerst das Kalb, dann das Alttier. Ein führendes Alttier nie ohne sein Kalb erlegen.',
+      from: '09-01',
+      to: '01-31',
+    },
+  ],
+}
+
+const buildExtra = (speciesId: string, list: Extra[]): KnowledgeEntry[] =>
+  list.map(({ topic, status, ...rest }, i) => ({ ...rest, id: `w:${speciesId}:${topic}`, speciesId, status: status ?? 'ungeprueft', order: 100 + i }))
+
 export const DEFAULT_KNOWLEDGE: KnowledgeEntry[] = [
   ...build(null, GENERAL),
   ...Object.entries(SECTIONS).flatMap(([speciesId, list]) => build(speciesId, list)),
+  ...Object.entries(EXTRA).flatMap(([speciesId, list]) => buildExtra(speciesId, list)),
 ]

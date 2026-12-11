@@ -1,23 +1,20 @@
 // Kombinations-Assistent: Welcher Sitz passt heute am besten?
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, CalendarDays, CalendarRange, ChevronDown, ChevronUp, CloudOff, Compass, Loader2, Minus, Play, Plus, RotateCcw } from 'lucide-react'
+import { BookOpen, CalendarRange, ChevronDown, ChevronUp, CloudOff, Compass, Loader2, Minus, Play, Plus, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { KiRecommendation } from '../ai/KiRecommendation'
 import { scoreColor, SpeciesPicker, useStandCenter, useStands, useTarget } from '../assistant/shared'
 import { usePlanConditions } from '../assistant/usePlanConditions'
 import { WeekPlanPage } from '../assistant/WeekPlanPage'
+import { OutlookCard } from '../assistant/OutlookCard'
 import { Chip, useToast } from '../components/ui'
 import { db } from '../db/db'
 import { setSetting, useSetting } from '../db/settings'
 import { bestWindFor, huntStats, OWN_DATA_HALF, rateStands, type StandRating, type StatGroup } from '../domain/assistant'
-import { weatherCodeText } from '../domain/environment'
 import { typeInfo } from '../domain/facilityTypes'
 import type { HuntEnv } from '../domain/hunt'
-import { classStateText, seasonOverview } from '../domain/knowledge'
-import { inPhase, phaseLabel } from '../domain/phases'
 import { RULES, STRENGTHS, type RuleSettings } from '../domain/rules'
 import { startHunt } from '../journal/huntActions'
-import { useCalendar, useSeasons, useSpeciesNames } from '../knowledge/hooks'
 import { COMPASS_8, compass16 } from '../lib/geo'
 import { navigate } from '../lib/router'
 import { eveningStart, morningStart } from '../lib/sun'
@@ -122,6 +119,8 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
 
   return (
     <>
+      <OutlookCard start={start} center={center} env={env} manualWind={manualWind != null} speciesId={speciesId} speciesName={speciesName} />
+
       <section className="card mb-4">
         <h2 className="mb-2 text-lg font-bold">Wann und worauf?</h2>
         <div className="mb-3 flex flex-wrap gap-2">
@@ -155,7 +154,6 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
         </button>
         <SpeciesPicker />
         {env && <ConditionsView env={env} weather={weather} manualWind={manualWind} setManualWind={setManualWind} />}
-        <CalendarBox time={start} speciesId={speciesId} speciesName={speciesName} />
       </section>
 
       <KiRecommendation
@@ -200,17 +198,9 @@ function ConditionsView({
   manualWind: number | null
   setManualWind: (d: number | null) => void
 }) {
+  // Sonne, Temperatur, Luftdruck, Mond stehen im Zukunftsbericht – hier nur der Wind
   const w = env.weather
-  const sun = env.sun
   const windFrom = w?.windDirectionAvg ?? w?.windDirection ?? null
-  const items: string[] = [sun.period]
-  if (sun.sunset && (sun.period === 'Abend' || sun.period === 'Nacht')) items.push(`Sonnenuntergang ${fmtTime(new Date(sun.sunset))}`)
-  if (sun.sunrise && sun.period === 'Morgen') items.push(`Sonnenaufgang ${fmtTime(new Date(sun.sunrise))}`)
-  if (w?.temperature != null) items.push(`${Math.round(w.temperature)} °C`)
-  if (w?.weatherCode != null && weatherCodeText(w.weatherCode)) items.push(weatherCodeText(w.weatherCode))
-  if (w?.pressureTrend) items.push(`Luftdruck ${w.pressureTrend}`)
-  if ((w?.precipitation24h ?? 0) > 0) items.push(`Regen 24 h: ${fmt1(w!.precipitation24h!)} mm`)
-  items.push(`Mond ${env.moon.illumination} % (${env.moon.phaseName}${env.moon.upPercent ? `, ${env.moon.upPercent} % der Zeit am Himmel` : ', nicht am Himmel'})`)
 
   return (
     <div className="rounded-xl border border-line p-3">
@@ -229,7 +219,6 @@ function ConditionsView({
           <CloudOff className="size-4 shrink-0 translate-y-0.5" /> {weather.message} Wähle den Wind unten selbst.
         </p>
       )}
-      <p className="mb-3 text-sm text-ink-dim">{items.join(' · ')}</p>
       <p className="label">Wind selbst wählen (z. B. nach Gefühl vor Ort)</p>
       <div className="flex flex-wrap gap-2">
         <Chip active={manualWind == null} onClick={() => setManualWind(null)}>
@@ -476,56 +465,3 @@ const roundTo5 = (t: number) => Math.round(t / 300000) * 300000
 const fmt1 = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 1 })
 
 // ---------- Jagdkalender & eigene Jagdzeiten zum geplanten Zeitpunkt ----------
-
-function CalendarBox({ time, speciesId, speciesName }: { time: number; speciesId: string | null; speciesName: string }) {
-  const calendar = useCalendar()
-  const seasons = useSeasons()
-  const names = useSpeciesNames()
-  if (!calendar || !seasons) return null
-  const phases = calendar.filter(
-    (p) => p.active !== false && inPhase(p, time) && (speciesId == null || p.speciesId == null || p.speciesId === speciesId),
-  )
-  const states = speciesId ? (seasonOverview(seasons.filter((x) => x.speciesId === speciesId), time, names)[0]?.classes ?? []) : []
-
-  return (
-    <div className="mt-3 rounded-xl border border-line p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <CalendarDays className="shrink-0 text-accent" />
-        <h3 className="flex-1 font-bold">Jagdkalender</h3>
-        <button className="text-sm text-accent underline" onClick={() => navigate('wissen', 'wissen', speciesId ?? 'allg')}>
-          Jagdwissen
-        </button>
-      </div>
-      {phases.length ? (
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {phases.map((p) => (
-            <span key={p.id} className={`badge ${p.status === 'geprueft' || p.own ? 'border-good/60 text-good' : 'border-hint/60 text-hint'}`}>
-              {phaseLabel(p, names)}
-              {p.status !== 'geprueft' && !p.own && ' · ungeprüft'}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p className="mb-2 text-sm text-ink-dim">Keine Phase im Kalender für dieses Datum.</p>
-      )}
-      {speciesId &&
-        (states.length ? (
-          <div className="grid gap-1 text-sm">
-            {states.map((c) => (
-              <p key={c.label} className={c.open ? 'text-good' : 'text-warn'}>
-                {c.label || speciesName}: {classStateText(c)} (laut deiner Tabelle)
-              </p>
-            ))}
-            <p className="text-xs text-ink-dim">Nur aus deiner eigenen Tabelle – maßgeblich ist das Jagdrecht deines Bundeslandes.</p>
-          </div>
-        ) : (
-          <p className="text-sm text-ink-dim">
-            Jagdzeit für {speciesName}: nicht eingetragen.{' '}
-            <button className="text-accent underline" onClick={() => navigate('wissen', 'jagdzeiten')}>
-              Eintragen
-            </button>
-          </p>
-        ))}
-    </div>
-  )
-}

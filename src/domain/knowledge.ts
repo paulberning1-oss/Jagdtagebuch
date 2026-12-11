@@ -28,8 +28,14 @@ export interface KnowledgeEntry {
   /** Selbst angelegter Abschnitt (kein Vorschlag) */
   own?: boolean
   order: number
+  /** Gilt nur in diesem Zeitraum („MM-TT“, optional) – z. B. Abschuss-Hinweise im Zukunftsbericht */
+  from?: string
+  to?: string
   updatedAt?: number
 }
+
+/** Abschuss-Hinweis (Wahlabschuss) – Thema „abschuss…“, erscheint im Zukunftsbericht unter „Worauf achten“ */
+export const isShotHint = (k: KnowledgeEntry) => /^w:[^:]+:abschuss/.test(k.id) || /abschuss/i.test(k.title)
 
 export interface CalendarPhase extends PhaseDef {
   /** Vorschlag: „p:<wildart|allg>:<name>“, eigene Phase: zufällige Kennung */

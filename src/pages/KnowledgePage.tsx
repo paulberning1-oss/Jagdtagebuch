@@ -238,6 +238,11 @@ function KnowledgeRead({ entry }: { entry: KnowledgeEntry }) {
     <div className="card">
       <div className="mb-1 flex items-baseline gap-2">
         <h3 className="flex-1 text-lg font-bold">{entry.title}</h3>
+        {entry.from && entry.to && (
+          <span className="text-xs text-ink-dim">
+            {fmtMonthDay(entry.from)} – {fmtMonthDay(entry.to)}
+          </span>
+        )}
         <UncheckedMark status={entry.status} own={entry.own} />
       </div>
       <p className="whitespace-pre-line text-ink">{entry.text}</p>
@@ -340,6 +345,24 @@ function KnowledgeCard({ entry, isNew = false, onDone }: { entry: KnowledgeEntry
           <span className="label">Quelle (optional)</span>
           <input className="input" value={draft.source ?? ''} onChange={(e) => set({ source: e.target.value })} placeholder="z. B. Opa, eigene Beobachtung" />
         </label>
+        {/* Zeitraum: z. B. Abschuss-Hinweise erscheinen im Zukunftsbericht nur in dieser Zeit */}
+        <div className="mb-4">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={!!(draft.from && draft.to)}
+              onChange={(e) => set(e.target.checked ? { from: draft.from ?? '09-01', to: draft.to ?? '12-31' } : { from: undefined, to: undefined })}
+            />
+            <span className="label !mb-0">Gilt nur in einem Zeitraum (z. B. Abschuss-Hinweis)</span>
+          </label>
+          {draft.from && draft.to && (
+            <div className="mt-2 grid gap-2">
+              <MonthDayInput label="von" value={draft.from} onChange={(from) => set({ from })} />
+              <MonthDayInput label="bis" value={draft.to} onChange={(to) => set({ to })} />
+            </div>
+          )}
+        </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn flex-1" onClick={cancel}>
             Abbrechen

@@ -1,51 +1,19 @@
 // Unterseite des Assistenten: Die besten Jagdzeiten der nächsten 7 Tage.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CloudOff, Info, Loader2, Minus, Moon, Plus, RefreshCw, Sunrise, Sunset } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { db } from '../db/db'
 import { useSetting } from '../db/settings'
 import { rateStands, type StandRating } from '../domain/assistant'
-import { HUNT_WEATHER_VARS, weatherCodeText } from '../domain/environment'
+import { weatherCodeText } from '../domain/environment'
 import { typeInfo } from '../domain/facilityTypes'
 import { seasonOverview } from '../domain/knowledge'
 import { FACTOR_LABEL, planWeek, type WeekDay, type WeekPlan, type WeekWindow } from '../domain/weekPlan'
 import { useCalendar, useSeasons, useSpeciesNames } from '../knowledge/hooks'
-import { compass16, type LatLng } from '../lib/geo'
+import { compass16 } from '../lib/geo'
 import { navigate } from '../lib/router'
-import { fmtTime, fromBerlinLocal, toBerlinDate, toBerlinLocal } from '../lib/time'
-import type { HourlySeries } from '../services/openMeteo'
-import { fetchHourlyWithSource } from '../services/openMeteo'
-import { scoreColor, SpeciesPicker, useStandCenter, useStands, useTarget } from './shared'
-
-// ---------- Wettervorhersage für 7 Tage (+ 4 Vortage für Druck/Temperatur-Verlauf) ----------
-
-type Forecast = { status: 'loading' } | { status: 'ok'; series: HourlySeries; at: number } | { status: 'error'; message: string }
-const cache = new Map<string, { series: HourlySeries; at: number }>()
-
-function useWeekForecast(center: LatLng | null, reload: number): Forecast {
-  const [state, setState] = useState<Forecast>({ status: 'loading' })
-  useEffect(() => {
-    if (!center) return
-    const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)}`
-    const hit = cache.get(key)
-    // 30 Minuten zwischenspeichern
-    if (hit && Date.now() - hit.at < 30 * 60000 && reload === 0) return setState({ status: 'ok', ...hit })
-    let cancelled = false
-    setState({ status: 'loading' })
-    const now = Date.now()
-    fetchHourlyWithSource(center.lat, center.lng, toBerlinDate(new Date(now - 4 * 86400000)), toBerlinDate(new Date(now + 7 * 86400000)), HUNT_WEATHER_VARS)
-      .then(({ series }) => {
-        const v = { series, at: Date.now() }
-        cache.set(key, v)
-        if (!cancelled) setState({ status: 'ok', ...v })
-      })
-      .catch((e) => !cancelled && setState({ status: 'error', message: (e as Error).message }))
-    return () => {
-      cancelled = true
-    }
-  }, [center?.lat, center?.lng, reload]) // eslint-disable-line react-hooks/exhaustive-deps
-  return state
-}
+import { fmtTime, fromBerlinLocal, toBerlinLocal } from '../lib/time'
+import { scoreColor, SpeciesPicker, useForecast, useStandCenter, useStands, useTarget } from './shared'
 
 // ---------- Seite ----------
 
@@ -75,7 +43,8 @@ export function WeekPlanPage() {
   const scentWidth = useSetting('scentWidth') ?? 40
   const { speciesId, speciesName } = useTarget()
   const [reload, setReload] = useState(0)
-  const forecast = useWeekForecast(center, reload)
+  // 7 Tage voraus + 4 Vortage (für Druck-/Temperaturverlauf)
+  const forecast = useForecast(center, -4, 7, reload)
   const [open, setOpen] = useState<string | null>(null)
   const [howOpen, setHowOpen] = useState(false)
   // „Jetzt“ nur beim Öffnen bzw. Neuladen festhalten (sonst rechnet die Seite ständig neu)
