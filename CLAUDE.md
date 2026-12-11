@@ -307,7 +307,7 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - Sichtungen außerhalb eines Ansitzes haben eigene `env` + `weatherStatus` (Warteschlange lädt nach;
   Anfragen werden je Ort+Tagesbereich zusammengefasst). Sichtungen im Ansitz nutzen die Bedingungen des Ansitzes.
 - Heatmap = einfaches Quadratraster (25/50/100/250 m je nach Zoom), Wert = Anzahl Stück, Farbe log-skaliert.
-- **Statistik der Sichtungen** (Wunsch des Nutzers 11.12.2026): Knopf mit Balken-Symbol in der Kopfzeile von „Sichtungen“ → Vollbild
+- **Statistik der Sichtungen** (Wunsch des Nutzers 11.12.2026): Knopf „Statistik“ in der rechten Knopfleiste von „Sichtungen“ (Statistik/Liste/Heatmap rechts untereinander mit Beschriftung, Wunsch des Nutzers) → Vollbild
   (`src/sightings/SightingStats.tsx`, Logik `src/domain/sightingStats.ts`, getestet). Diagramm: x = Monat, y = Uhrzeit 0–24 (Berliner Zeit),
   je Sichtung ein Punkt in der Farbe der Wildart, gestrichelt Sonnenauf-/-untergang am Mittelpunkt der Sichtungen, Tag heller.
   Es gilt der Filter der Seite. Legende = Auswahl: Wildart antippen → andere blass, Striche = Ø-Uhrzeit je Monat und Tageszeit

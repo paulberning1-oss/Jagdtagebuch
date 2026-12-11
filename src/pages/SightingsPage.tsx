@@ -108,28 +108,37 @@ export default function SightingsPage() {
         )}
       </MapContainer>
 
-      {/* Kopfzeile: Zusammenfassung + Filter */}
+      {/* Kopfzeile: Zusammenfassung + Filter (rechts frei für die Knopfleiste) */}
       {!adding && (
-        <div className="pt-safe absolute inset-x-3 top-3 z-[900] flex gap-2">
-          <button className="flex min-h-14 flex-1 items-center gap-2 rounded-2xl border border-line bg-panel/95 px-4 text-left shadow-xl" onClick={() => setPanel('filter')}>
+        <div className="pt-safe absolute left-3 right-20 top-3 z-[900]">
+          <button className="flex min-h-14 w-full items-center gap-2 rounded-2xl border border-line bg-panel/95 px-4 text-left shadow-xl" onClick={() => setPanel('filter')}>
             <SlidersHorizontal className="shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{resultText}</span>
               <span className="block truncate text-xs text-ink-dim">{nFilters ? `${nFilters} Filter aktiv` : 'Alle Sichtungen – tippen zum Filtern'}</span>
             </span>
           </button>
+        </div>
+      )}
+
+      {/* Knopfleiste rechts, von oben nach unten (wie auf der Karte), mit Beschriftung */}
+      {!adding && (
+        <div className="pt-safe absolute right-3 top-3 z-[900] flex flex-col gap-3">
+          <button className="btn-round !h-16 flex-col !gap-0" onClick={() => setPanel('stats')} aria-label="Statistik">
+            <BarChart3 className="size-6" />
+            <span className="text-[11px] font-bold leading-tight">Statistik</span>
+          </button>
+          <button className="btn-round !h-16 flex-col !gap-0" onClick={() => setPanel('list')} aria-label="Liste">
+            <List className="size-6" />
+            <span className="text-[11px] font-bold leading-tight">Liste</span>
+          </button>
           <button
-            className={`btn-round ${view === 'heatmap' ? '!bg-accent !text-accent-ink' : ''}`}
+            className={`btn-round !h-16 flex-col !gap-0 ${view === 'heatmap' ? '!bg-accent !text-accent-ink' : ''}`}
             onClick={() => setSetting('sightingView', view === 'heatmap' ? 'punkte' : 'heatmap')}
             aria-label={view === 'heatmap' ? 'Punkte zeigen' : 'Heatmap zeigen'}
           >
-            {view === 'heatmap' ? <MapPin /> : <Flame />}
-          </button>
-          <button className="btn-round" onClick={() => setPanel('stats')} aria-label="Statistik">
-            <BarChart3 />
-          </button>
-          <button className="btn-round" onClick={() => setPanel('list')} aria-label="Liste">
-            <List />
+            {view === 'heatmap' ? <MapPin className="size-6" /> : <Flame className="size-6" />}
+            <span className="text-[11px] font-bold leading-tight">{view === 'heatmap' ? 'Punkte' : 'Heatmap'}</span>
           </button>
         </div>
       )}
