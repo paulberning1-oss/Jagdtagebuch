@@ -291,6 +291,9 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - Wetter: Werte zur Startstunde; Wind zusätzlich als Kreismittel über den Ansitz; Böen = Maximum;
   Drucktendenz aus Δ3 h (±1 hPa Schwelle) und Δ12 h; Niederschlag Open-Meteo = Summe der Vorstunde.
 - Tageszeit: Morgen = Sonnenaufgang −2 h … +3 h, Abend = Sonnenuntergang −3 h … +2 h.
+- Zeit-Knöpfe „Abendansitz“ / „Morgenansitz“ (Assistent, Wind im Revier, Sitz-Check; Wunsch des Nutzers 11.12.2026, früher
+  „Heute Abend“/„Morgen früh“): immer der **nächste** Ansitz, der noch nicht vorbei ist (bis 1 h nach Beginn), mit Tagesangabe
+  darunter (`dayLabel`: „heute“ / „morgen (Sa)“). Abend = Sonnenuntergang −1 h, Morgen = Sonnenaufgang −45 min (`src/lib/sun.ts`).
 - Mondauf-/-untergang: SunCalc rechnet in UTC-Tagen → beide überlappenden UTC-Tage abfragen.
 - Ansitze an Demo-Sitzen erben `demo: true` (werden mit den Testdaten gelöscht).
 - Dezimalfelder als `type="text" inputMode="decimal"` (`DecimalInput`), da iOS bei `type="number"` das Komma verschluckt.

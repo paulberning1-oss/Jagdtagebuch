@@ -9,7 +9,7 @@ import { analyzeScent, type ScentMessage } from '../domain/scent'
 import { standFacing } from '../domain/shootingField'
 import { atText, checkRoutes, routeLine, type RouteCheck } from '../domain/approach'
 import { COMPASS_8, compass16, fromPos, type LatLng } from '../lib/geo'
-import { eveningStart, morningStart } from '../lib/sun'
+import { dayLabel, eveningStart, morningStart } from '../lib/sun'
 import { fmtDateTime, fromBerlinLocal, toBerlinLocal } from '../lib/time'
 import { fetchWindAt, type WindAt } from '../services/openMeteo'
 
@@ -230,10 +230,12 @@ export function WindPanel({
             Jetzt
           </button>
           <button className="btn !px-2 !text-base" onClick={() => preset(eveningStart(standPos.lat, standPos.lng))}>
-            Heute Abend
+            <span className="block leading-tight">Abendansitz</span>
+            <span className="block text-xs font-normal leading-tight opacity-80">{dayLabel(eveningStart(standPos.lat, standPos.lng))}</span>
           </button>
           <button className="btn !px-2 !text-base" onClick={() => preset(morningStart(standPos.lat, standPos.lng))}>
-            Morgen früh
+            <span className="block leading-tight">Morgenansitz</span>
+            <span className="block text-xs font-normal leading-tight opacity-80">{dayLabel(morningStart(standPos.lat, standPos.lng))}</span>
           </button>
         </div>
       )}

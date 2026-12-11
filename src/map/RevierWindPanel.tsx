@@ -8,7 +8,7 @@ import { revierBounds, type Bounds } from '../db/ownData'
 import { useSetting } from '../db/settings'
 import { centerOf, checkAllStands, upwindLabelPos, windArrowGrid, windLetter } from '../domain/revierWind'
 import { COMPASS_8, compass16, destination, fromPos, type LatLng } from '../lib/geo'
-import { eveningStart, morningStart } from '../lib/sun'
+import { dayLabel, eveningStart, morningStart } from '../lib/sun'
 import { fmtDateTime, fromBerlinLocal, toBerlinLocal } from '../lib/time'
 import { fetchWindAt, type WindAt } from '../services/openMeteo'
 
@@ -210,10 +210,12 @@ export function RevierWindPanel({
             Jetzt
           </button>
           <button className="btn !px-2 !text-base" onClick={() => preset(eveningStart(center.lat, center.lng))}>
-            Heute Abend
+            <span className="block leading-tight">Abendansitz</span>
+            <span className="block text-xs font-normal leading-tight opacity-80">{dayLabel(eveningStart(center.lat, center.lng))}</span>
           </button>
           <button className="btn !px-2 !text-base" onClick={() => preset(morningStart(center.lat, center.lng))}>
-            Morgen früh
+            <span className="block leading-tight">Morgenansitz</span>
+            <span className="block text-xs font-normal leading-tight opacity-80">{dayLabel(morningStart(center.lat, center.lng))}</span>
           </button>
         </div>
       )}

@@ -17,7 +17,7 @@ import { RULES, STRENGTHS, type RuleSettings } from '../domain/rules'
 import { startHunt } from '../journal/huntActions'
 import { COMPASS_8, compass16 } from '../lib/geo'
 import { navigate } from '../lib/router'
-import { eveningStart, morningStart } from '../lib/sun'
+import { dayLabel, eveningStart, morningStart } from '../lib/sun'
 import { fmtDate, fmtTime, fromBerlinLocal, toBerlinLocal } from '../lib/time'
 
 type Tab = 'empfehlung' | 'statistik' | 'regelwerk'
@@ -79,11 +79,12 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
     if (!center) return nowAt
     if (preset === 'jetzt') return nowAt
     if (preset === 'frei') return fromBerlinLocal(custom).getTime()
+    // nächster Morgen-/Abendansitz, der noch nicht vorbei ist (heute oder morgen)
     if (preset === 'morgen') return roundTo5(morningStart(center.lat, center.lng).getTime())
-    const today = eveningStart(center.lat, center.lng).getTime()
-    // Ist es für heute Abend schon zu spät? Dann morgen Abend
-    return roundTo5(today + 60 * 60000 < Date.now() ? eveningStart(center.lat, center.lng, new Date(Date.now() + 86400000)).getTime() : today)
+    return roundTo5(eveningStart(center.lat, center.lng).getTime())
   }, [preset, custom, nowAt, center])
+  const eveningDay = center ? dayLabel(eveningStart(center.lat, center.lng)) : null
+  const morningDay = center ? dayLabel(morningStart(center.lat, center.lng)) : null
   const durationMin = speciesId === 'schwarzwild' || speciesId === 'fuchs' ? 180 : 120
   const end = start + durationMin * 60000
 
@@ -125,10 +126,12 @@ function Recommendation({ initialTime }: { initialTime: string | null }) {
         <h2 className="mb-2 text-lg font-bold">Wann und worauf?</h2>
         <div className="mb-3 flex flex-wrap gap-2">
           <Chip active={preset === 'abend'} onClick={() => setPreset('abend')}>
-            Heute Abend
+            <span className="block leading-tight">Abendansitz</span>
+            {eveningDay && <span className="block text-xs font-normal leading-tight opacity-80">{eveningDay}</span>}
           </Chip>
           <Chip active={preset === 'morgen'} onClick={() => setPreset('morgen')}>
-            Morgen früh
+            <span className="block leading-tight">Morgenansitz</span>
+            {morningDay && <span className="block text-xs font-normal leading-tight opacity-80">{morningDay}</span>}
           </Chip>
           <Chip
             active={preset === 'jetzt'}
