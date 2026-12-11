@@ -36,5 +36,12 @@ jobs:
       - name: Funktion „ki“ bereitstellen
         if: steps.check.outputs.skip != 'true'
         run: |
+          # Häufiger Kopierfehler: Leerzeichen/Zeilenumbruch oder Anführungszeichen um das Token
+          SUPABASE_ACCESS_TOKEN=$(printf '%s' "$SUPABASE_ACCESS_TOKEN" | tr -d '[:space:]"\047')
+          export SUPABASE_ACCESS_TOKEN
+          case "$SUPABASE_ACCESS_TOKEN" in
+            sbp_*) ;;
+            *) echo "::warning::SUPABASE_ACCESS_TOKEN beginnt nicht mit „sbp_“. Gebraucht wird ein persönliches Access Token (supabase.com → Profilbild → Account preferences → Access Tokens), kein API-Schlüssel des Projekts (sb_publishable_/sb_secret_/anon/service_role)." ;;
+          esac
           REF=$(echo "$SUPABASE_URL" | sed -E 's#^https://([^.]+)\..*#\1#')
           supabase functions deploy ki --remote="$REF" --no-verify-jwt --use-api --yes
