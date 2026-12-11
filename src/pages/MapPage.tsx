@@ -549,35 +549,36 @@ export default function MapPage() {
 
       {/* Runde Knöpfe rechts */}
       {mode.t === 'view' && (
-        <div className="pt-safe absolute right-3 top-3 z-[900] flex flex-col gap-3">
+        <div className="pt-safe absolute right-3 top-3 z-[900] flex flex-col gap-2">
           {!isEmpty && (
-            <button
-              className="btn-round !h-16 flex-col !gap-0 !border-accent !bg-accent !text-accent-ink"
-              onClick={showRevier}
-              aria-label="Mein Revier anzeigen"
-            >
-              <Fence className="size-6" />
-              <span className="text-[11px] font-bold leading-tight">Revier</span>
+            <button className="btn-side" onClick={showRevier} aria-label="Mein Revier anzeigen">
+              <Fence />
+              <span>Revier</span>
             </button>
           )}
-          <button className="btn-round" onClick={() => setPanel({ t: 'layers' })} aria-label="Kartenebene">
+          <button className="btn-side" onClick={() => setPanel({ t: 'layers' })} aria-label="Kartenebene">
             <Layers />
+            <span>Ebenen</span>
           </button>
-          <button className="btn-round" onClick={() => locate()} aria-label="Mein Standort">
+          <button className="btn-side" onClick={() => locate()} aria-label="Mein Standort">
             <LocateFixed />
+            <span>Standort</span>
           </button>
-          <button className="btn-round" onClick={() => setPanel({ t: 'list' })} aria-label="Übersicht">
+          <button className="btn-side" onClick={() => setPanel({ t: 'list' })} aria-label="Übersicht">
             <List />
+            <span>Übersicht</span>
           </button>
           <button
-            className={`btn-round ${panel.t === 'wind' || panel.t === 'windRevier' ? '!bg-accent !text-accent-ink' : ''}`}
+            className="btn-side"
             onClick={() => setPanel({ t: 'windRevier' })}
             aria-label="Wind & Witterung"
+            aria-pressed={panel.t === 'wind' || panel.t === 'windRevier'}
           >
             <Wind />
+            <span>Wind</span>
           </button>
           <button
-            className={`btn-round ${heatmapOn ? '!bg-accent !text-accent-ink' : ''}`}
+            className="btn-side"
             onClick={async () => {
               await setSetting('mapHeatmap', !heatmapOn)
               if (!heatmapOn) {
@@ -589,9 +590,10 @@ export default function MapPage() {
             aria-pressed={heatmapOn}
           >
             <Flame />
+            <span>Heatmap</span>
           </button>
           <button
-            className={`btn-round ${compassOpen ? '!bg-accent !text-accent-ink' : ''}`}
+            className="btn-side"
             onClick={async () => {
               if (!compassOpen) await requestCompassPermission() // iPhone: Erlaubnis nur bei einem Tipp möglich
               setSetting('compassOpen', !compassOpen)
@@ -600,6 +602,7 @@ export default function MapPage() {
             aria-pressed={!!compassOpen}
           >
             <Compass />
+            <span>Kompass</span>
           </button>
         </div>
       )}

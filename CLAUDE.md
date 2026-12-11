@@ -337,6 +337,8 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - Speicher ist pro Browser-Kontext getrennt (Safari, privater Tab, In-App-Browser anderer Apps, Home-Bildschirm-Symbol).
   „Mehr“ zeigt die Zahl eigener Einträge auf diesem Gerät (`src/db/ownData.ts`); Übersicht hat „Mein Revier anzeigen“;
   nach „Testdaten löschen“ springt die Karte zurück zum eigenen Revier.
+- **Seitenleisten rechts** (Karte, Sichtungen; Wunsch des Nutzers 11.12.2026): alle Knöpfe gelb mit Beschriftung, Klasse `.btn-side`
+  (`src/index.css`), eingeschaltet = `aria-pressed` → heller Ring. Neue Knöpfe dort genauso.
 - Karte: Knopf „Revier“ (oben rechts, gelb) passt das Revier formatfüllend ein (`revierBounds`). Beim App-Start
   wird einmal aufs Revier gezoomt (`FitOnStart`), danach bleibt der zuletzt gesehene Ausschnitt. `zoomSnap 0.25`,
   damit das Einpassen nah genug ist. Ordner `sicherung/` (gitignored) für lokale GeoJSON-Sicherungen.

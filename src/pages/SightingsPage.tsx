@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BarChart3, Camera, Crosshair, Flame, List, MapPin, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { BarChart3, Camera, Crosshair, Flame, List, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MapContainer } from 'react-leaflet'
 import { confirmTrash, SelectActions, SelectButton, SelectCheck, SelectToolbar, TRASH_HINT, useSelection } from '../components/Selection'
@@ -110,7 +110,7 @@ export default function SightingsPage() {
 
       {/* Kopfzeile: Zusammenfassung + Filter (rechts frei für die Knopfleiste) */}
       {!adding && (
-        <div className="pt-safe absolute left-3 right-20 top-3 z-[900]">
+        <div className="pt-safe absolute left-3 right-[5.5rem] top-3 z-[900]">
           <button className="flex min-h-14 w-full items-center gap-2 rounded-2xl border border-line bg-panel/95 px-4 text-left shadow-xl" onClick={() => setPanel('filter')}>
             <SlidersHorizontal className="shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
@@ -123,22 +123,23 @@ export default function SightingsPage() {
 
       {/* Knopfleiste rechts, von oben nach unten (wie auf der Karte), mit Beschriftung */}
       {!adding && (
-        <div className="pt-safe absolute right-3 top-3 z-[900] flex flex-col gap-3">
-          <button className="btn-round !h-16 flex-col !gap-0" onClick={() => setPanel('stats')} aria-label="Statistik">
-            <BarChart3 className="size-6" />
-            <span className="text-[11px] font-bold leading-tight">Statistik</span>
+        <div className="pt-safe absolute right-3 top-3 z-[900] flex flex-col gap-2">
+          <button className="btn-side" onClick={() => setPanel('stats')} aria-label="Statistik">
+            <BarChart3 />
+            <span>Statistik</span>
           </button>
-          <button className="btn-round !h-16 flex-col !gap-0" onClick={() => setPanel('list')} aria-label="Liste">
-            <List className="size-6" />
-            <span className="text-[11px] font-bold leading-tight">Liste</span>
+          <button className="btn-side" onClick={() => setPanel('list')} aria-label="Liste">
+            <List />
+            <span>Liste</span>
           </button>
           <button
-            className={`btn-round !h-16 flex-col !gap-0 ${view === 'heatmap' ? '!bg-accent !text-accent-ink' : ''}`}
+            className="btn-side"
             onClick={() => setSetting('sightingView', view === 'heatmap' ? 'punkte' : 'heatmap')}
-            aria-label={view === 'heatmap' ? 'Punkte zeigen' : 'Heatmap zeigen'}
+            aria-label={view === 'heatmap' ? 'Heatmap ausblenden (Punkte zeigen)' : 'Heatmap zeigen'}
+            aria-pressed={view === 'heatmap'}
           >
-            {view === 'heatmap' ? <MapPin className="size-6" /> : <Flame className="size-6" />}
-            <span className="text-[11px] font-bold leading-tight">{view === 'heatmap' ? 'Punkte' : 'Heatmap'}</span>
+            <Flame />
+            <span>Heatmap</span>
           </button>
         </div>
       )}

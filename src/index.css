@@ -47,6 +47,21 @@ body {
     @apply inline-flex size-14 items-center justify-center rounded-full bg-panel/95 text-ink border border-line shadow-lg
       active:scale-95 transition;
   }
+  /* Seitenleiste rechts (Karte, Sichtungen): gelb, mit Beschriftung – gut sichtbar auch auf Abstand.
+     Eingeschaltet (aria-pressed) = heller Ring */
+  .btn-side {
+    @apply inline-flex h-14 w-16 flex-col items-center justify-center gap-0 rounded-2xl border border-accent bg-accent
+      text-accent-ink shadow-lg active:scale-95 transition;
+  }
+  .btn-side > svg {
+    @apply size-6 shrink-0;
+  }
+  .btn-side > span {
+    @apply text-[11px] font-bold leading-tight;
+  }
+  .btn-side[aria-pressed='true'] {
+    @apply ring-[3px] ring-ink ring-offset-2 ring-offset-bg;
+  }
   .input {
     @apply w-full min-h-14 rounded-xl bg-bg border border-line px-4 text-lg text-ink placeholder:text-ink-dim/60
       focus:outline-none focus:border-accent;
