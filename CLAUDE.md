@@ -128,7 +128,9 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   Warnung „Jagdzeit offen, Regel sagt warten“). Bei „Alle“ je Art aus „Meine Wildarten“. Der Bericht ERSETZT die frühere
   Info-Zeile und den Kasten „Jagdkalender“ in „Wann und worauf?“ (Wind selbst wählen bleibt). Regeln des Nutzers (Rehwild:
   Ricken erst ab 10.–15.12., Ricke mit 2 Kitzen → ein Kitz) sind ab Werk „geprüft“, Quelle „eigenes Wissen“. `suggestPhases`
-  sortiert kurze Phasen vor langen (Säugezeit nicht vor Blattzeit). Offen: Stufe 2 „KI fasst zusammen“ (Aufgabe `bericht`).
+  sortiert kurze Phasen vor langen (Säugezeit nicht vor Blattzeit). Stufe 2 umgesetzt: Knopf „KI fasst zusammen“ unten im Bericht
+  (`KiSummary` in `OutlookCard.tsx`) → Aufgabe `bericht` der KI-Funktion (`TASK_PROMPT.bericht`, 3–6 Punkte mit Herkunft, effort low,
+  4000 Tokens). Gesendet wird nur `outlookToText` (Klartext ohne Koordinaten; Ungeprüftes nur mit `kiUnverified`, Testdaten nur mit `kiDemo`).
 - [ ] 8 KI-Chat zu Revier und Daten + Rückmeldung nach dem Ansitz (zu Fazit und Fehlern, konkrete Tipps).
   System-Prompt-Regeln: nur mitgeschicktes Wissen und eigene Daten, nichts erfinden; jede Aussage kennzeichnen
   („aus deinem Tagebuch (n Ansitze)“ / „aus dem Jagdwissen“ / „Vermutung“); offen sagen, wenn Daten nicht reichen;

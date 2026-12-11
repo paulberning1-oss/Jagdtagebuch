@@ -3,7 +3,7 @@ import { fromBerlinLocal } from '../lib/time'
 import type { Sighting } from './hunt'
 import { DEFAULT_CALENDAR, type Season } from './knowledge'
 import { DEFAULT_KNOWLEDGE } from './knowledgeDefaults'
-import { activeShotHints, buildOutlook, huntingYearStart, populationStats, youngState } from './outlook'
+import { activeShotHints, buildOutlook, huntingYearStart, outlookToText, populationStats, youngState } from './outlook'
 
 const at = (s: string) => fromBerlinLocal(s).getTime()
 const LAT = 52.6
@@ -99,5 +99,16 @@ describe('Zukunftsbericht', () => {
     const achten = o.species[0].parts.find((p) => p.key === 'achten')!
     expect(achten.lines.some((l) => /Ricken: Jagdzeit bis 31\.01\./.test(l.text))).toBe(true)
     expect(achten.lines.some((l) => /deine Regel sagt aber noch warten/.test(l.text))).toBe(true)
+
+    // Klartext für die KI: Ungeprüftes nur auf Wunsch, Jagdzeit drin, keine Koordinaten
+    const off = outlookToText(o)
+    expect(off).toContain('Ricken: Jagdzeit bis 31.01.')
+    expect(off).toContain('Ricken erst ab Mitte Dezember') // vom Nutzer, geprüft
+    expect(off).not.toContain('[UNGEPRÜFT]')
+    expect(off).not.toContain('Gehörnabwurf') // Kalender-Vorschlag ungeprüft
+    expect(off).not.toMatch(/52[.,]6|9[.,]2\b/)
+    const on = outlookToText(o, { includeUnverified: true })
+    expect(on).toContain('Gehörnabwurf')
+    expect(on).toContain('[UNGEPRÜFT]')
   })
 })

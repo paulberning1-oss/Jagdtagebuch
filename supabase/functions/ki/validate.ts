@@ -5,7 +5,7 @@ export const ALLOWED_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-h
 export type KiModel = (typeof ALLOWED_MODELS)[number]
 
 /** Art der Anfrage. „foto“ = handschriftliche Tagebuchseiten lesen (nur diese Aufgabe darf Bilder schicken). */
-export const TASKS = ['test', 'status', 'empfehlung', 'chat', 'rueckmeldung', 'foto'] as const
+export const TASKS = ['test', 'status', 'empfehlung', 'chat', 'rueckmeldung', 'foto', 'bericht'] as const
 export type KiTask = (typeof TASKS)[number]
 
 export interface KiMessage {

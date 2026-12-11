@@ -1,13 +1,18 @@
 // Zukunftsbericht – ganz oben im Assistenten (Reiter „Empfehlung“). Logik: `src/domain/outlook.ts`.
 // Jeder Abschnitt zeigt erst eine Kurzfassung und klappt auf Tippen auf (wenig auf einmal).
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, ChevronRight, Loader2, Telescope } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Loader2, Sparkles, Telescope } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { askKi, KI_CONSENT_VERSION, KiError, type KiAnswer } from '../ai/ki'
+import { KiErrorBox } from '../ai/KiSection'
+import { useAccount } from '../cloud/auth'
+import { cloudEnabled } from '../cloud/supabase'
 import { Zoomable } from '../components/Zoomable'
+import { useSetting } from '../db/settings'
 import { db } from '../db/db'
 import { weatherCodeText } from '../domain/environment'
 import type { HuntEnv } from '../domain/hunt'
-import { buildOutlook, hhmm, type OutlookBlock, type OutlookDay, type OutlookLine } from '../domain/outlook'
+import { buildOutlook, hhmm, outlookToText, type OutlookBlock, type OutlookDay, type OutlookLine } from '../domain/outlook'
 import { useCalendar, useKnowledge, useMySpeciesIds, useSeasons, useSpeciesNames } from '../knowledge/hooks'
 import { compass16, type LatLng } from '../lib/geo'
 import { navigate } from '../lib/router'
@@ -53,9 +58,11 @@ export function OutlookCard({
   const tooFar = start > Date.now() + 14 * 86400000
   const forecast = useForecast(tooFar ? null : center, -1, 7, 0, start)
 
-  const outlook = useMemo(() => {
+  const kiDemo = useSetting('kiDemo') ?? false
+  const kiUnverified = useSetting('kiUnverified') ?? false
+  const input = useMemo(() => {
     if (!center || !calendar || !knowledge || !seasons || !sightings || !hunts) return null
-    return buildOutlook({
+    return {
       time: start,
       lat: center.lat,
       lng: center.lng,
@@ -69,8 +76,18 @@ export function OutlookCard({
       seasons,
       sightings,
       hunts,
-    })
+    }
   }, [center, calendar, knowledge, seasons, sightings, hunts, start, speciesId, mine, names, env, manualWind, forecast])
+  const outlook = useMemo(() => (input ? buildOutlook(input) : null), [input])
+  // Klartext für „KI fasst zusammen“: Testdaten nur mit „Testdaten mitschicken“, Ungeprüftes nur auf Wunsch
+  const kiText = useMemo(() => {
+    if (!input || !outlook) return null
+    const o = kiDemo ? buildOutlook({ ...input, includeDemo: true }) : outlook
+    return outlookToText(o, {
+      includeUnverified: kiUnverified,
+      title: `Zukunftsbericht für ${speciesId ? speciesName : 'die eigenen Wildarten'}, geplant ${fmtDate(new Date(start))}, ${fmtTime(new Date(start))} Uhr${kiDemo ? ' (ACHTUNG: enthält Testdaten)' : ''}`,
+    })
+  }, [input, outlook, kiDemo, kiUnverified, speciesId, speciesName, start])
 
   if (!center) return null
   return (
@@ -123,6 +140,7 @@ export function OutlookCard({
         </button>
       </div>
       <p className="mt-1 text-xs text-ink-dim">Jagdzeiten nur aus deiner eigenen Tabelle – maßgeblich ist das Jagdrecht deines Bundeslandes.</p>
+      {kiText && <KiSummary text={kiText} resultKey={`${start}|${speciesId}|${kiDemo}|${kiUnverified}`} />}
     </section>
   )
 }
@@ -194,6 +212,72 @@ function DaysTable({ days, big }: { days: OutlookDay[]; big: boolean }) {
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+// ---------- „KI fasst zusammen“ ----------
+
+/** Letzte Zusammenfassung bleibt erhalten, solange die App offen ist und Zeit/Wildart gleich bleiben */
+let lastSummary: { key: string; answer: KiAnswer } | null = null
+
+function KiSummary({ text, resultKey }: { text: string; resultKey: string }) {
+  const account = useAccount()
+  const consent = useSetting('kiConsent')
+  const agreed = !!consent && consent.version >= KI_CONSENT_VERSION
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<KiError | null>(null)
+  const [result, setResult] = useState(lastSummary)
+  const [showData, setShowData] = useState(false)
+  const shown = result?.key === resultKey ? result.answer : null
+
+  const run = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const answer = await askKi('bericht', [{ role: 'user', content: text }])
+      lastSummary = { key: resultKey, answer }
+      setResult(lastSummary)
+    } catch (e) {
+      setError(e instanceof KiError ? e : new KiError('api', String(e)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      {!cloudEnabled || !account ? (
+        <p className="text-sm text-ink-dim">„KI fasst zusammen“ geht nur mit Konto – bitte unter „Mehr → Mein Konto“ anmelden.</p>
+      ) : agreed ? (
+        <button className="btn w-full" onClick={run} disabled={busy}>
+          <Sparkles className="text-accent" /> {busy ? 'Claude fasst zusammen …' : shown ? 'Neu zusammenfassen' : 'KI fasst zusammen'}
+        </button>
+      ) : (
+        <div className="rounded-xl border border-hint/60 p-3 text-sm">
+          <p className="mb-2">Für „KI fasst zusammen“ brauchst du einmal die Datenschutz-Zustimmung. Was gesendet würde, siehst du unten.</p>
+          <button className="btn w-full !min-h-12 !text-base" onClick={() => navigate('mehr')}>
+            Zu „Mehr → KI-Assistent“
+          </button>
+        </div>
+      )}
+      <button className="mt-2 flex w-full items-center gap-1 text-left text-sm text-ink-dim" onClick={() => setShowData((x) => !x)}>
+        {showData ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+        Was wird gesendet? Nur dieser Bericht als Text (ohne Koordinaten), ca. {Math.max(1, Math.round(text.length / 3.5 / 100) / 10).toLocaleString('de-DE')} Tsd. Token
+      </button>
+      {showData && <pre className="mt-2 max-h-80 overflow-auto rounded-xl border border-line bg-bg p-2 text-xs whitespace-pre-wrap">{text}</pre>}
+      {error && <KiErrorBox error={error} />}
+      {shown && (
+        <div className="mt-3 rounded-xl border border-accent/60 bg-panel-2 p-3">
+          <p className="mb-1 flex items-center gap-1 text-sm font-semibold text-accent">
+            <Sparkles className="size-4" /> Zusammenfassung von Claude
+          </p>
+          <p className="whitespace-pre-line">{shown.text}</p>
+          <p className="mt-2 text-xs text-ink-dim">
+            {shown.model} · heute {shown.used} von {shown.limit} Anfragen · nur aus dem Bericht oben, Angaben bitte prüfen
+          </p>
+        </div>
+      )}
     </div>
   )
 }

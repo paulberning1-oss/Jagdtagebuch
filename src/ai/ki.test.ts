@@ -8,6 +8,8 @@ describe('KI-Funktion: Anfrage prüfen', () => {
   it('gültige Anfrage', () => {
     const r = checkRequest({ task: 'test', consent: true, messages: [user('Hallo')] })
     expect(r.ok).toBe(true)
+    // Zukunftsbericht zusammenfassen
+    expect(checkRequest({ task: 'bericht', consent: true, messages: [user('Zukunftsbericht …')] }).ok).toBe(true)
   })
 
   it('ohne Zustimmung abgelehnt', () => {

@@ -465,3 +465,45 @@ export function buildOutlook(i: OutlookInput): Outlook {
     species: i.speciesIds.map((id) => speciesOutlook(i, id, tb)),
   }
 }
+
+// ---------- Klartext für die KI („KI fasst zusammen“) ----------
+
+const TEXT_SOURCE: Record<LineSource, string> = {
+  kalender: 'Kalender',
+  wissen: 'Jagdwissen',
+  tagebuch: 'aus deinen Sichtungen',
+  tabelle: 'deine Jagdzeiten-Tabelle',
+  wetter: 'Vorhersage',
+  rechnung: 'berechnet',
+}
+
+/**
+ * Bericht als Klartext für die KI. Ungeprüftes fehlt, außer `includeUnverified` (dann „[UNGEPRÜFT]“).
+ * Enthält keine Koordinaten – nur Datum, Uhrzeit, Wetter, Zahlen und Texte.
+ */
+export function outlookToText(o: Outlook, opts: { includeUnverified?: boolean; title?: string } = {}): string {
+  const fmtLine = (l: OutlookLine) => (l.unchecked && !opts.includeUnverified ? null : `- ${l.text} (${TEXT_SOURCE[l.source]})${l.unchecked ? ' [UNGEPRÜFT]' : ''}`)
+  const block = (title: string, lines: OutlookLine[]) => {
+    const body = lines.map(fmtLine).filter((x): x is string => !!x)
+    return body.length ? [`## ${title}`, ...body] : []
+  }
+  const out: string[] = [opts.title ?? 'Zukunftsbericht', '']
+  out.push(...block(o.day.title, o.day.lines), '')
+  out.push(...block(o.weather.title, o.weather.lines))
+  if (o.days.length) {
+    out.push('Ausblick 7 Tage (Vorhersage):')
+    for (const d of o.days)
+      out.push(
+        `- ${d.date}: ${d.code != null ? weatherCodeText(d.code) || 'k. A.' : 'k. A.'}, ${d.tMin != null ? Math.round(d.tMin) : '?'} bis ${d.tMax != null ? Math.round(d.tMax) : '?'} °C, ` +
+          `Wind ${d.windDir != null ? compass16(d.windDir) : '?'} ${d.wind ?? '?'} km/h${d.gust != null ? ` (Böen ${Math.round(d.gust)})` : ''}, ` +
+          `Regen ${d.rain ?? 0} mm, Sonne ${hhmm(d.sunrise)}–${hhmm(d.sunset)}`,
+      )
+  }
+  for (const s of o.species) {
+    out.push('', `# ${s.name}`)
+    for (const p of s.parts) out.push(...block(p.title, p.lines))
+  }
+  if (!opts.includeUnverified) out.push('', 'Hinweis: Ungeprüftes Jagdwissen und ungeprüfte Kalender-Angaben sind nicht enthalten.')
+  out.push('Jagdzeiten stammen nur aus der eigenen Tabelle des Jägers – maßgeblich ist das Landesjagdrecht.')
+  return out.join('\n').replace(/\n{3,}/g, '\n\n')
+}

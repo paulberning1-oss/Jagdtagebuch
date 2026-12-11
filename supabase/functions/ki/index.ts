@@ -48,6 +48,12 @@ const TASK_PROMPT: Record<KiTask, string> = {
 - Jede Aussage mit art und herkunft kennzeichnen. Tagebuch-Aussagen mit Zahl der Ansitze. Bei wenig Daten (z. B. unter 5 passenden Ansitzen) das in „datenlage“ sagen.
 - Jagdzeit nur aus der mitgeschickten Tabelle; fehlt sie dort, Feld leer lassen.
 - Kurz und praxisnah, kein Fülltext.`,
+  bericht: `Aufgabe: Fasse den mitgeschickten Zukunftsbericht für den Jäger zusammen.
+- 3 bis 6 kurze Punkte (je eine Zeile, beginnend mit „– “): Was ist an diesem Tag und in den nächsten Tagen wichtig, wann ist das Wild aktiv, worauf beim Ansprechen und Abschuss achten.
+- Am Ende eine Zeile „Bester Zeitraum der Woche: …“ – nur, wenn der 7-Tage-Ausblick es hergibt, sonst weglassen.
+- Nur Inhalte aus dem Bericht verwenden, nichts erfinden. Jeden Punkt am Ende kennzeichnen: „(aus deinen Sichtungen)“, „(aus dem Jagdwissen)“, „(Vorhersage)“ oder „(Vermutung)“.
+- Jagdzeiten nur aus der Tabelle im Bericht. Ungeprüftes Wissen als „ungeprüft“ benennen.
+- Klartext ohne Überschriften, ohne Fettdruck und ohne Tabellen.`,
   chat: 'Aufgabe: Fragen des Jägers zu seinem Revier und seinen Daten beantworten.',
   rueckmeldung: 'Aufgabe: Rückmeldung nach dem Ansitz zu Fazit und Fehlern, mit konkreten Tipps.',
   foto: `Aufgabe: Die Fotos zeigen handschriftliche Seiten aus dem Jagdtagebuch des Jägers. Übertrage sie in Einträge.
@@ -140,9 +146,9 @@ Deno.serve(async (req) => {
   try {
     const res = await client.beta.messages.create({
       model,
-      max_tokens: r.task === 'test' ? 2000 : r.task === 'foto' ? 16000 : 12000,
+      max_tokens: r.task === 'test' ? 2000 : r.task === 'bericht' ? 4000 : r.task === 'foto' ? 16000 : 12000,
       output_config: {
-        effort: r.task === 'test' ? 'low' : 'medium',
+        effort: r.task === 'test' || r.task === 'bericht' ? 'low' : 'medium',
         // feste Antwortstruktur je Aufgabe (z. B. Empfehlung als JSON)
         ...(TASK_SCHEMAS[r.task] ? { format: { type: 'json_schema' as const, schema: TASK_SCHEMAS[r.task]! } } : {}),
       },
