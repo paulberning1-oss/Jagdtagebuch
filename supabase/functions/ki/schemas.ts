@@ -254,8 +254,71 @@ export function parseTagebuch(text: string): FotoTagebuch | null {
 }
 
 
+// ---------- Wildkamera: Wild auf Bildern erkennen ----------
+
+export const SICHERHEIT = ['hoch', 'mittel', 'niedrig'] as const
+export type Sicherheit = (typeof SICHERHEIT)[number]
+
+export const KAMERA_SCHEMA = obj({
+  bilder: {
+    type: 'array',
+    description: 'Genau ein Eintrag je Bild, in der Reihenfolge der Bilder',
+    items: obj({
+      bild: int('Nummer des Bildes (1 = erstes Bild)'),
+      wild: { type: 'boolean', description: 'Ist sicher ein Tier zu sehen?' },
+      mensch: { type: 'boolean', description: 'Ist ein Mensch oder ein Fahrzeug zu sehen?' },
+      wildart: str('Kennung der Wildart aus der Liste oder leer'),
+      anzahl: int('Zahl der sichtbaren Stücke (0, wenn kein Wild)'),
+      klassen: { type: 'array', items: { type: 'string' }, description: 'Klassen aus der Klassenliste der Art, nur wenn erkennbar' },
+      sicherheit: { type: 'string', enum: [...SICHERHEIT], description: 'Wie sicher ist die Wildart?' },
+      leiste: str('Text der Info-Leiste im Bild wörtlich oder leer'),
+      zeit: str('Aufnahmezeit aus der Leiste als JJJJ-MM-TTTHH:MM oder leer'),
+      hinweis: str('Höchstens ein kurzer Satz oder leer'),
+    }),
+  },
+})
+
+export interface KameraBild {
+  bild: number
+  wild: boolean
+  mensch: boolean
+  wildart: string
+  anzahl: number
+  klassen: string[]
+  sicherheit: Sicherheit
+  leiste: string
+  zeit: string
+  hinweis: string
+}
+
+/** Antwort der KI für Wildkamera-Bilder lesen (tolerant; null, wenn unbrauchbar) */
+export function parseKamera(text: string): KameraBild[] | null {
+  try {
+    const d = JSON.parse(text) as { bilder?: unknown }
+    if (!d || !Array.isArray(d.bilder)) return null
+    const s = (x: unknown) => (typeof x === 'string' ? x.trim() : '')
+    return d.bilder
+      .filter((b): b is Record<string, unknown> => !!b && typeof b === 'object')
+      .map((b) => ({
+        bild: typeof b.bild === 'number' ? Math.round(b.bild) : 0,
+        wild: b.wild === true,
+        mensch: b.mensch === true,
+        wildart: s(b.wildart),
+        anzahl: typeof b.anzahl === 'number' && Number.isFinite(b.anzahl) ? Math.max(0, Math.round(b.anzahl)) : 0,
+        klassen: Array.isArray(b.klassen) ? b.klassen.filter((k): k is string => typeof k === 'string' && !!k.trim()).map((k) => k.trim()) : [],
+        sicherheit: (SICHERHEIT as readonly string[]).includes(b.sicherheit as string) ? (b.sicherheit as Sicherheit) : 'niedrig',
+        leiste: s(b.leiste),
+        zeit: s(b.zeit),
+        hinweis: s(b.hinweis),
+      }))
+  } catch {
+    return null
+  }
+}
+
 /** Aufgabe → Antwortformat (nur diese Aufgaben liefern JSON) */
 export const TASK_SCHEMAS: Partial<Record<string, Record<string, unknown>>> = {
   empfehlung: EMPFEHLUNG_SCHEMA,
   foto: TAGEBUCH_SCHEMA,
+  wildkamera: KAMERA_SCHEMA,
 }

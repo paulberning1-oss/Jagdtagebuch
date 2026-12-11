@@ -29,6 +29,8 @@ export interface Settings {
   kiConsent: { at: number; version: number } | null
   /** Gewähltes KI-Modell ('' = Standard des Servers) */
   kiModel: string
+  /** Modell für die Wilderkennung auf Wildkamera-Bildern ('' = Standard des Servers) */
+  kiKameraModel: string
   /** KI bekommt auch ungeprüftes Jagdwissen (gekennzeichnet) */
   kiUnverified: boolean
   /** KI bekommt auch Testdaten (Beispielrevier) */
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mapHeatmap: false,
   kiConsent: null,
   kiModel: '',
+  kiKameraModel: 'claude-sonnet-5-5',
   kiUnverified: false,
   kiDemo: false,
   revierLand: null,

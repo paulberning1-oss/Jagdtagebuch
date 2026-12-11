@@ -13,7 +13,7 @@ import { db } from '../db/db'
 import { useSetting } from '../db/settings'
 import { ACTIVITY_LEVELS } from '../domain/hunt'
 import { fromPos } from '../lib/geo'
-import { resizeImage } from '../lib/image'
+import { toBase64Jpeg } from '../lib/image'
 import { navigate } from '../lib/router'
 import { syncPendingWeather } from '../services/weatherSync'
 import { useSpecies } from './hooks'
@@ -27,17 +27,8 @@ interface Picked {
   url: string
 }
 
-async function toKiImage(file: File): Promise<KiImage> {
-  // Groß genug, dass Handschrift lesbar bleibt, klein genug für die Übertragung
-  const { blob } = await resizeImage(file, 2000, 0.85)
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(String(r.result))
-    r.onerror = () => reject(new Error('Foto konnte nicht gelesen werden'))
-    r.readAsDataURL(blob)
-  })
-  return { mediaType: 'image/jpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1) }
-}
+// Groß genug, dass Handschrift lesbar bleibt, klein genug für die Übertragung
+const toKiImage = (file: File): Promise<KiImage> => toBase64Jpeg(file, 2000, 0.85)
 
 export function PhotoImportPage() {
   const toast = useToast()

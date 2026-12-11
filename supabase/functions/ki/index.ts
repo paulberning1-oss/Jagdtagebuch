@@ -64,9 +64,21 @@ const TASK_PROMPT: Record<KiTask, string> = {
 - Fazit, Fehler und Notizen möglichst wörtlich; offensichtliche Abkürzungen ausschreiben.
 - Alles, was schwer lesbar ist oder geraten wurde, konkret in „unsicher“ nennen.
 - Diese Aufgabe ist reines Abschreiben – keine Bewertung, keine Tipps; die Regeln zur Kennzeichnung von Aussagen gelten hier nicht.`,
+  wildkamera: `Aufgabe: Die Bilder stammen von Wildkameras im Revier des Jägers (Mitteleuropa, Deutschland), oft Infrarot-Nachtbilder in Schwarz-Weiß.
+Werte jedes Bild einzeln aus – genau ein Eintrag je Bild, Nummer wie in der Nachricht („Bild 1“ = erstes Bild).
+- wild: true nur, wenn ein Tier sicher zu sehen ist. Leere Bilder, Gras, Äste, Regen, Schnee, Insekten, Lichtreflexe → wild: false.
+- wildart: nur eine Kennung aus der mitgeschickten Liste. Ist die Art nicht sicher bestimmbar oder nicht in der Liste, wildart leer lassen.
+  Nichts raten: lieber leer bzw. sicherheit „niedrig“ als eine falsche Art.
+- anzahl: Zahl der sichtbaren Stücke dieser Art (mindestens 1, wenn wild: true). klassen: nur Namen aus der Klassenliste dieser Art, nur wenn erkennbar (z. B. Gehörn, Frischlingsstreifen, Größe).
+- sicherheit: „hoch“ = eindeutig, „mittel“ = wahrscheinlich, „niedrig“ = unsicher (schlecht zu sehen, nur Teile, sehr weit weg).
+- mensch: true, wenn ein Mensch oder ein Fahrzeug zu sehen ist. Die Person NICHT beschreiben, keine Merkmale nennen.
+- leiste: Den Text der Info-Leiste (meist unten im Bild: Datum, Uhrzeit, Temperatur, Mond, Kameraname) wörtlich abschreiben, sonst leer.
+- zeit: Datum und Uhrzeit aus der Leiste als JJJJ-MM-TTTHH:MM (24 h). Auf die Reihenfolge Tag/Monat laut Leiste achten (z. B. 12/11/2026 = Monat/Tag, wenn die Kamera so eingestellt ist); wenn nicht eindeutig, leer lassen.
+- hinweis: höchstens ein kurzer Satz (z. B. „nur Hinterteil sichtbar“), sonst leer.
+- Reine Bildauswertung – die Regeln zur Kennzeichnung von Aussagen gelten hier nicht.`,
 }
 
-/** Fotos (Aufgabe „foto“) vor den Text der ersten Nachricht setzen */
+/** Fotos (Aufgaben „foto“, „wildkamera“) vor den Text der ersten Nachricht setzen */
 function withImages(r: KiRequest): Anthropic.Beta.BetaMessageParam[] {
   return r.messages.map((m, i) =>
     i === 0 && r.images?.length
@@ -146,9 +158,9 @@ Deno.serve(async (req) => {
   try {
     const res = await client.beta.messages.create({
       model,
-      max_tokens: r.task === 'test' ? 2000 : r.task === 'bericht' ? 4000 : r.task === 'foto' ? 16000 : 12000,
+      max_tokens: r.task === 'test' ? 2000 : r.task === 'bericht' || r.task === 'wildkamera' ? 4000 : r.task === 'foto' ? 16000 : 12000,
       output_config: {
-        effort: r.task === 'test' || r.task === 'bericht' ? 'low' : 'medium',
+        effort: r.task === 'test' || r.task === 'bericht' || r.task === 'wildkamera' ? 'low' : 'medium',
         // feste Antwortstruktur je Aufgabe (z. B. Empfehlung als JSON)
         ...(TASK_SCHEMAS[r.task] ? { format: { type: 'json_schema' as const, schema: TASK_SCHEMAS[r.task]! } } : {}),
       },

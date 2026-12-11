@@ -4,8 +4,10 @@
 export const ALLOWED_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const
 export type KiModel = (typeof ALLOWED_MODELS)[number]
 
-/** Art der Anfrage. „foto“ = handschriftliche Tagebuchseiten lesen (nur diese Aufgabe darf Bilder schicken). */
-export const TASKS = ['test', 'status', 'empfehlung', 'chat', 'rueckmeldung', 'foto', 'bericht'] as const
+/** Art der Anfrage. „foto“ = handschriftliche Tagebuchseiten lesen, „wildkamera“ = Wild auf Wildkamera-Bildern erkennen
+ *  (nur diese beiden Aufgaben dürfen Bilder schicken). */
+export const TASKS = ['test', 'status', 'empfehlung', 'chat', 'rueckmeldung', 'foto', 'bericht', 'wildkamera'] as const
+export const IMAGE_TASKS: readonly KiTask[] = ['foto', 'wildkamera']
 export type KiTask = (typeof TASKS)[number]
 
 export interface KiMessage {
@@ -29,7 +31,7 @@ export interface KiRequest {
   /** stabiler Kontext (Revier, Jagdwissen, Tagebuch …) – wird im Prompt-Cache gehalten */
   context?: string
   messages: KiMessage[]
-  /** Fotos (nur Aufgabe „foto“) – gehen mit der ersten Nachricht an Claude */
+  /** Fotos (nur Aufgaben „foto“ und „wildkamera“) – gehen mit der ersten Nachricht an Claude */
   images?: KiImage[]
 }
 
@@ -61,8 +63,9 @@ export function checkRequest(body: unknown): Checked {
   }
   const imgs = b.images ?? []
   if (!Array.isArray(imgs)) return { ok: false, error: 'Ungültige Bilder' }
-  if (imgs.length && b.task !== 'foto') return { ok: false, error: 'Bilder nur beim Foto-Import' }
-  if (b.task === 'foto' && !imgs.length) return { ok: false, error: 'Kein Foto' }
+  const imageTask = IMAGE_TASKS.includes(b.task as KiTask)
+  if (imgs.length && !imageTask) return { ok: false, error: 'Bilder nur beim Foto- oder Wildkamera-Import' }
+  if (imageTask && !imgs.length) return { ok: false, error: 'Kein Foto' }
   if (imgs.length > LIMITS.images) return { ok: false, error: `Höchstens ${LIMITS.images} Fotos auf einmal` }
   let total = 0
   for (const im of imgs) {

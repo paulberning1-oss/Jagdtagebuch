@@ -10,6 +10,11 @@ describe('KI-Funktion: Anfrage prüfen', () => {
     expect(r.ok).toBe(true)
     // Zukunftsbericht zusammenfassen
     expect(checkRequest({ task: 'bericht', consent: true, messages: [user('Zukunftsbericht …')] }).ok).toBe(true)
+    // Wildkamera: Bilder erlaubt, ohne Bilder nicht; andere Aufgaben weiterhin ohne Bilder
+    const img = { mediaType: 'image/jpeg', data: 'QUJD' }
+    expect(checkRequest({ task: 'wildkamera', consent: true, messages: [user('Bilder')], images: [img] }).ok).toBe(true)
+    expect(checkRequest({ task: 'wildkamera', consent: true, messages: [user('Bilder')] }).ok).toBe(false)
+    expect(checkRequest({ task: 'bericht', consent: true, messages: [user('x')], images: [img] }).ok).toBe(false)
   })
 
   it('ohne Zustimmung abgelehnt', () => {

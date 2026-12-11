@@ -28,6 +28,18 @@ export async function resizeImage(file: Blob, maxDim = 1600, quality = 0.82) {
   return { blob, width: w, height: h }
 }
 
+/** Foto verkleinert als JPEG in Base64 (ohne „data:…,“) – für die KI. Neu gezeichnet → ohne EXIF/GPS. */
+export async function toBase64Jpeg(file: Blob, maxDim: number, quality = 0.85): Promise<{ mediaType: 'image/jpeg'; data: string }> {
+  const { blob } = await resizeImage(file, maxDim, quality)
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(new Error('Foto konnte nicht gelesen werden'))
+    r.readAsDataURL(blob)
+  })
+  return { mediaType: 'image/jpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1) }
+}
+
 /** Foto verkleinert speichern; maxDim größer z. B. für Revierkarten (Beschriftung lesbar) */
 export async function savePhoto(file: Blob, demo = false, maxDim = 1600): Promise<string> {
   const { blob, width, height } = await resizeImage(file, maxDim, maxDim > 1600 ? 0.88 : 0.82)

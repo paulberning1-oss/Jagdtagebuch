@@ -52,6 +52,7 @@ export function KiSection() {
   const account = useAccount()
   const consent = useSetting('kiConsent')
   const model = useSetting('kiModel')
+  const kameraModel = useSetting('kiKameraModel')
   const [showText, setShowText] = useState(false)
   const [status, setStatus] = useState<KiStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -161,6 +162,18 @@ export function KiSection() {
                 </option>
               ))}
             </select>
+          </label>
+
+          <label className="mb-3 block">
+            <span className="label">Modell für Wildkamera-Bilder (Wild erkennen)</span>
+            <select className="input" value={kameraModel ?? ''} onChange={(e) => setSetting('kiKameraModel', e.target.value)}>
+              {KI_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label} – {m.hint}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-sm text-ink-dim">Bis zu 6 Bilder zählen als eine Anfrage im Tageslimit.</span>
           </label>
 
           {status && (

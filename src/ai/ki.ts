@@ -80,6 +80,11 @@ export function kiErrorText(code: string, info: { used?: number; limit?: number;
       return 'Claude ist gerade ausgelastet – bitte gleich noch einmal versuchen.'
     case 'refusal':
       return 'Claude hat diese Anfrage abgelehnt. Formuliere sie bitte anders.'
+    case 'bad_request':
+      // Alte KI-Funktion auf dem Server kennt neue Aufgaben (z. B. „wildkamera“) noch nicht
+      if (/Unbekannte Aufgabe|Bilder nur beim Foto/.test(info.detail ?? ''))
+        return 'Die KI-Funktion auf dem Server ist noch nicht aktualisiert – bitte auf GitHub „KI-Funktion bereitstellen“ neu starten (Anleitung Schritt 6).'
+      return `Die Anfrage wurde abgelehnt${info.detail ? ` (${info.detail})` : ''}.`
     case 'offline':
       return 'Keine Verbindung – die KI braucht Internet.'
     case 'unreachable':
@@ -110,11 +115,18 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-/** Frage an die KI. `context` = stabiler Teil (wird auf dem Server zwischengespeichert); `images` nur für „foto“. */
-export async function askKi(task: Exclude<KiTask, 'status'>, messages: KiMessage[], context?: string, images?: KiImage[]): Promise<KiAnswer> {
+/** Frage an die KI. `context` = stabiler Teil (wird auf dem Server zwischengespeichert); `images` nur für „foto“/„wildkamera“.
+ *  `opts.model` überschreibt das gewählte Modell (z. B. eigenes Modell für die Wildkamera-Erkennung). */
+export async function askKi(
+  task: Exclude<KiTask, 'status'>,
+  messages: KiMessage[],
+  context?: string,
+  images?: KiImage[],
+  opts: { model?: string } = {},
+): Promise<KiAnswer> {
   const consent = await getSetting('kiConsent')
   if (!consent || consent.version < KI_CONSENT_VERSION) throw new KiError('consent_missing', kiErrorText('consent_missing'))
-  const model = await getSetting('kiModel')
+  const model = opts.model ?? (await getSetting('kiModel'))
   return call<KiAnswer>({ task, consent: true, model: model || undefined, context, messages, images })
 }
 

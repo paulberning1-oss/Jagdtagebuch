@@ -329,6 +329,14 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - Sichtung „Stück wiedererkannt?“: `recognition` ('neu'/'wieder', fehlt = normale Sichtung) + `individual` (Name/Merkmal);
   Auswahl bekannter Stücke je Wildart über `knownIndividuals` (`src/domain/sightings.ts`). Geht als Text an die KI.
 - Wildkamera-Import: je Bild Geschlecht/Alter per `ClassPicker`; Serien vereinen die Klassen.
+- **Wild automatisch erkennen** (Wunsch des Nutzers 11.12.2026, Plan freigegeben): Abschnitt im Wildkamera-Import (`AutoDetect` in
+  `src/sightings/CameraImport.tsx`, Logik `src/sightings/cameraDetect.ts`, getestet) → Aufgabe `wildkamera` der KI-Funktion
+  (Bilder erlaubt wie bei `foto`, `KAMERA_SCHEMA`/`parseKamera` in `schemas.ts`, effort low, 4000 Tokens). Pakete zu 6 Bildern = 1 Anfrage im Tageslimit;
+  Bilder 1280 px über `toBase64Jpeg` (`src/lib/image.ts`, ohne EXIF/GPS). Regeln: kein Wild / Art unbekannt → übersprungen, Mensch → gesperrt
+  (Foto wird nicht gespeichert), Sicherheit niedrig → „bitte prüfen“, Zeit: EXIF vor Info-Leiste (`barTime`, nicht in der Zukunft).
+  Modell eigene Einstellung `kiKameraModel` (Standard Sonnet 5.5, unter „Mehr → KI-Assistent“). Alte KI-Funktion auf dem Server → Hinweis
+  „noch nicht aktualisiert“. **SPYPOINT (LM2, Flex-M des Nutzers):** Bilder nur in der SPYPOINT-App, keine E-Mail-Weiterleitung, keine offizielle
+  API (nur inoffizielle Bibliotheken – nicht nutzen) → Vollautomatik (Stufe 2, E-Mail-Eingang) erst, wenn die Kamera E-Mails schicken kann.
 - Klassen in Stufen (`src/domain/speciesClasses.ts`, `CLASS_TREES`, Anzeige `src/components/ClassPicker.tsx`): Wildart → Geschlecht
   (männlich/weiblich/unbekannt; bei Gänsen/Enten „Art“) → Klasse mit Alter (z. B. Jährling / Spießer, Schmalreh). Gespeichert wird weiter nur
   der Klassenname in `sexAge` (Sichtung: mehrere, Erlegung: einer); alte Namen (Bock, Ricke …) sind im Baum enthalten. Eigene Wildarten
