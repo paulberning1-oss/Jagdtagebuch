@@ -371,6 +371,12 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
 - Veröffentlichen = `scripts/veroeffentlichen.mjs` (auch per Doppelklick auf `Veröffentlichen.cmd`). Prüft: alles committet,
   baut auf `origin/main` auf (nur vorwärts, nie überschreiben), Tests, Build, Rückfrage j/n → `git push origin HEAD:main`.
 - GitHub-Workflow bricht ohne Supabase-Secrets und bei roten Tests ab → die alte Version bleibt online.
+- **OFFEN (Stand 11.12.2026): KI-Funktion auf dem Server ist noch vom 22.11.** „KI-Funktion bereitstellen“ scheitert mit
+  `401 Invalid access token` (GitHub-Secret `SUPABASE_ACCESS_TOKEN` ungültig, auch nach neuem Token). Dadurch gehen „KI fasst zusammen“
+  und „Wild automatisch erkennen“ noch nicht. Vom Nutzer auf „nächstes Mal“ verschoben. Plan B (ohne Token kopieren): im Terminal
+  `npx --yes supabase login` (Enter drücken, im Browser bestätigen, ggf. Code eintippen), dann
+  `npx --yes supabase functions deploy ki --project-ref isjgjssrjbzedqcoxcyu --no-verify-jwt --use-api`. Danach das GitHub-Secret in Ruhe reparieren.
+  Tokens nie im Chat annehmen oder verwenden.
 - „Mehr“ zeigt ganz unten Stand (Bauzeit + Commit), damit man auf dem Handy sieht, ob die neue Version da ist.
 
 ## Repository & Veröffentlichung
