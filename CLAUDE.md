@@ -312,7 +312,9 @@ Entscheidungen des Nutzers: KI-Modell **`claude-opus-5-5`** (als Einstellung än
   je Sichtung ein Punkt in der Farbe der Wildart, gestrichelt Sonnenauf-/-untergang am Mittelpunkt der Sichtungen, Tag heller.
   Es gilt der Filter der Seite. Legende = Auswahl: Wildart antippen → andere blass, Striche = Ø-Uhrzeit je Monat und Tageszeit
   (Kreismittel über Mitternacht), aktivste Monate, beste 2 h (ab 3 Sichtungen), Ø Abstand zu Sonnenauf-/-untergang, Monats-Tabelle.
-  Sichtungen mit unbekannter Wildart → „Nicht erkannt“ (grau). Geplant als nächster Schritt: eigene Wildkamera-Statistik.
+  Sichtungen mit unbekannter Wildart → „Nicht erkannt“ (grau). **Wildkamera-Statistik** (umgesetzt 11.12.2026): Auswahlreihe oben
+  „Alle Sichtungen / Alle Wildkameras / je Kamera“ (`scopeSightings`, `cameraCounts` in `sightingStats.ts`); Knopf „Statistik dieser Kamera“
+  im Dialog der Kamera auf der Revierkarte → `CameraStatsOverlay` (alle Sichtungen ohne Seitenfilter, Kamera vorausgewählt).
 - Tageszeit-Filter aus Sonnenstand am Ort/zur Zeit der Sichtung (nicht aus Uhrzeit).
 - Jagdjahr beginnt am 1. April.
 - EXIF-Zeit ohne Zeitzone = Berliner Ortszeit; OffsetTimeOriginal wird beachtet.

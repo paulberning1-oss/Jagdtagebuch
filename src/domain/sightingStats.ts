@@ -199,3 +199,23 @@ export function sunOffsetText(min: number, what: 'Sonnenaufgang' | 'Sonnenunterg
   const t = a >= 60 ? `${Math.floor(a / 60)} h${a % 60 ? ` ${a % 60} min` : ''}` : `${a} min`
   return `${t} ${min < 0 ? 'vor' : 'nach'} ${what}`
 }
+
+// ---------- Wildkamera-Statistik: Auswahl Alle / alle Kameras / eine Kamera ----------
+
+/** 'alle' = alle Sichtungen, 'kameras' = alle Wildkamera-Sichtungen, sonst Kennung einer Kamera */
+export type CameraScope = string
+
+export const isCameraSighting = (s: Pick<Sighting, 'cameraId' | 'source'>) => !!s.cameraId || s.source === 'wildkamera'
+
+export function scopeSightings<T extends Pick<Sighting, 'cameraId' | 'source'>>(list: T[], scope: CameraScope): T[] {
+  if (scope === 'alle') return list
+  if (scope === 'kameras') return list.filter(isCameraSighting)
+  return list.filter((s) => s.cameraId === scope)
+}
+
+/** Zahl der Sichtungen je Kamera, in der Reihenfolge der Kameras */
+export function cameraCounts(list: Pick<Sighting, 'cameraId'>[], cameras: { id: string; name: string }[]): { id: string; name: string; n: number }[] {
+  const n = new Map<string, number>()
+  for (const s of list) if (s.cameraId) n.set(s.cameraId, (n.get(s.cameraId) ?? 0) + 1)
+  return cameras.map((c) => ({ id: c.id, name: c.name || 'Wildkamera', n: n.get(c.id) ?? 0 }))
+}

@@ -1,10 +1,12 @@
 // Statistik der Sichtungen (Seite „Sichtungen“ → Knopf „Statistik“): Diagramm Uhrzeit (0–24 Uhr) × Monat,
 // je Sichtung ein Punkt in der Farbe der Wildart. Legende antippen → nur diese Wildart, Durchschnittswerte je Monat
 // (Striche), aktivste Monate, beste 2 Stunden, Abstand zu Sonnenauf-/-untergang und Monats-Tabelle.
+// Auswahlreihe oben: alle Sichtungen / alle Wildkameras / eine Kamera (Wildkamera-Statistik, auch von der Kamera auf der Karte).
 import { useMemo, useState } from 'react'
+import type { Facility } from '../db/db'
 import type { Sighting } from '../domain/hunt'
 import { MONTH_SHORT } from '../domain/sightings'
-import { hm, MAIN_PERIODS, speciesStats, statPoints, sunCurve, sunOffsetText, type MainPeriod, type SpeciesStats, type StatPoint, type TimeWindow } from '../domain/sightingStats'
+import { cameraCounts, hm, isCameraSighting, MAIN_PERIODS, scopeSightings, speciesStats, statPoints, sunCurve, sunOffsetText, type CameraScope, type MainPeriod, type SpeciesStats, type StatPoint, type TimeWindow } from '../domain/sightingStats'
 import { speciesColor, type Species } from '../domain/species'
 import { fmtDateTime } from '../lib/time'
 
@@ -27,15 +29,26 @@ const yOf = (h: number) => T + ((24 - h) / 24) * PH
 const windowText = (w: TimeWindow) => `${hm(w.from)}–${hm(w.to)} Uhr`
 
 export function SightingStats({
-  sightings,
+  sightings: all,
   species,
   filterHint,
+  cameras = [],
+  initialScope = 'alle',
 }: {
   sightings: Sighting[]
   species: Species[]
   /** z. B. „2 Filter aktiv“ – die Statistik zeigt dasselbe wie Karte und Liste */
   filterHint: string | null
+  /** Wildkameras des Reviers (Auswahlreihe oben) */
+  cameras?: Facility[]
+  /** 'alle', 'kameras' oder Kennung einer Kamera */
+  initialScope?: CameraScope
 }) {
+  const [scope, setScope] = useState<CameraScope>(initialScope)
+  const sightings = useMemo(() => scopeSightings(all, scope), [all, scope])
+  const camRows = useMemo(() => cameraCounts(all, cameras), [all, cameras])
+  const camTotal = useMemo(() => all.filter(isCameraSighting).length, [all])
+  const camName = camRows.find((c) => c.id === scope)?.name
   const byId = useMemo(() => new Map(species.map((s) => [s.id, s])), [species])
   const keyOf = (speciesId: string) => (byId.has(speciesId) ? speciesId : UNKNOWN)
   const points = useMemo(() => statPoints(sightings), [sightings])
@@ -72,12 +85,39 @@ export function SightingStats({
     [selected, legend, sightings],
   )
 
+  // Auswahl Alle / Wildkameras / einzelne Kamera (nur, wenn es Kameras oder Kamera-Sichtungen gibt)
+  const scopeRow =
+    cameras.length || camTotal ? (
+      <div className="mb-3 rounded-2xl border border-line bg-panel p-2">
+        <p className="mb-1.5 px-1 text-xs font-bold tracking-wide text-ink-dim uppercase">Welche Sichtungen?</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Sichtungen oder Wildkamera wählen">
+          <LegendChip active={scope === 'alle'} onClick={() => setScope('alle')} label={`Alle Sichtungen (${all.length})`} />
+          <LegendChip active={scope === 'kameras'} onClick={() => setScope('kameras')} label={`Alle Wildkameras (${camTotal})`} />
+          {camRows.map((c) => (
+            <LegendChip key={c.id} active={scope === c.id} onClick={() => setScope(c.id)} label={`${c.name} (${c.n})`} muted={!c.n} />
+          ))}
+        </div>
+      </div>
+    ) : null
+
   if (!sightings.length)
     return (
-      <p className="text-ink-dim">
-        Noch keine Sichtungen{filterHint ? ' für diesen Filter' : ''}. Trage Sichtungen ein oder importiere Wildkamera-Bilder – dann zeigt die Statistik, zu welcher
-        Uhrzeit und in welchem Monat das Wild unterwegs ist.
-      </p>
+      <div className="mx-auto max-w-2xl">
+        {scopeRow}
+        <p className="text-ink-dim">
+          {scope === 'alle' ? (
+            <>
+              Noch keine Sichtungen{filterHint ? ' für diesen Filter' : ''}. Trage Sichtungen ein oder importiere Wildkamera-Bilder – dann zeigt die Statistik, zu
+              welcher Uhrzeit und in welchem Monat das Wild unterwegs ist.
+            </>
+          ) : (
+            <>
+              Noch keine Wildkamera-Bilder{camName ? ` von „${camName}“` : ''}{filterHint ? ' für diesen Filter' : ''}. Bilder übernimmst du unter Sichtungen →
+              Wildkamera.
+            </>
+          )}
+        </p>
+      </div>
     )
 
   const colorOf = (p: StatPoint) => (keyOf(p.speciesId) === UNKNOWN ? UNKNOWN_COLOR : speciesColor(byId.get(p.speciesId)))
@@ -90,8 +130,10 @@ export function SightingStats({
 
   return (
     <div className="mx-auto max-w-2xl">
+      {scopeRow}
       <p className="mb-2 text-sm text-ink-dim">
-        Jeder Punkt ist eine Sichtung: nach rechts der Monat, nach oben die Uhrzeit.
+        {scope === 'alle' ? 'Jeder Punkt ist eine Sichtung' : `Jeder Punkt ist eine Sichtung ${camName ? `der Kamera „${camName}“` : 'deiner Wildkameras'}`}: nach rechts
+        der Monat, nach oben die Uhrzeit.
         {filterHint && <> Es gilt dein Filter ({filterHint}).</>}
         {demoCount > 0 && <> Enthält {demoCount} Beispiel-Sichtungen.</>}
       </p>
@@ -255,13 +297,13 @@ function SunIcon({ x, y, up = false }: { x: number; y: number; up?: boolean }) {
   )
 }
 
-function LegendChip({ active, onClick, label, color }: { active: boolean; onClick: () => void; label: string; color?: string }) {
+function LegendChip({ active, onClick, label, color, muted }: { active: boolean; onClick: () => void; label: string; color?: string; muted?: boolean }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${active ? 'border-accent bg-panel-2 text-ink' : 'border-line bg-panel text-ink-dim'}`}
+      className={`flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${active ? 'border-accent bg-panel-2 text-ink' : 'border-line bg-panel text-ink-dim'} ${muted && !active ? 'opacity-50' : ''}`}
     >
       {color && <span className="inline-block size-3 shrink-0 rounded-full" style={{ background: color }} />}
       {label}

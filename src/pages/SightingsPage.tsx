@@ -54,6 +54,7 @@ export default function SightingsPage() {
   // Fester Bezugspunkt für das Heatmap-Raster (damit Zellen beim Filtern nicht springen)
   const origin = useMemo(() => (all && all.length ? { lat: all[0].lat, lng: all[0].lng } : null), [all])
   const huntsById = useMemo(() => new Map(hunts.map((h) => [h.id, h])), [hunts])
+  const cameras = useMemo(() => facilities.filter((f) => f.type === 'wildkamera'), [facilities])
 
   const onUnavailable = useCallback(() => setSetting('baseLayer', FALLBACK_PROVIDER.id), [])
   const noop = useCallback(() => {}, [])
@@ -182,7 +183,7 @@ export default function SightingsPage() {
 
       {panel === 'stats' && (
         <Overlay title="Statistik: Wann ist das Wild unterwegs?" onClose={() => setPanel('none')}>
-          <SightingStats sightings={filtered} species={species} filterHint={nFilters ? `${nFilters} Filter aktiv` : null} />
+          <SightingStats sightings={filtered} species={species} filterHint={nFilters ? `${nFilters} Filter aktiv` : null} cameras={cameras} />
         </Overlay>
       )}
 

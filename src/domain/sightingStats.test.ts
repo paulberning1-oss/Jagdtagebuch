@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Sighting } from './hunt'
-import { bestWindow, meanHour, speciesStats, statPoints, sunCurve, sunOffsetText } from './sightingStats'
+import { bestWindow, cameraCounts, meanHour, scopeSightings, speciesStats, statPoints, sunCurve, sunOffsetText } from './sightingStats'
 import { fromBerlinLocal } from '../lib/time'
 
 const LAT = 52.6
@@ -72,5 +72,28 @@ describe('Sichtungs-Statistik', () => {
     expect(sunOffsetText(25, 'Sonnenuntergang')).toBe('25 min nach Sonnenuntergang')
     expect(sunOffsetText(-70, 'Sonnenaufgang')).toBe('1 h 10 min vor Sonnenaufgang')
     expect(sunOffsetText(2, 'Sonnenuntergang')).toBe('etwa zum Sonnenuntergang')
+  })
+})
+
+describe('Wildkamera-Statistik', () => {
+  const a = { ...s('2026-10-16T21:30'), cameraId: 'k1', source: 'wildkamera' as const }
+  const b = { ...s('2026-10-17T05:30', 'rehwild'), cameraId: 'k2', source: 'wildkamera' as const }
+  const c = s('2026-10-18T18:00', 'rehwild')
+  const alt = { ...s('2026-10-19T22:00'), cameraId: null, source: 'wildkamera' as const } // Kamera gelöscht
+  const list = [a, b, c, alt]
+
+  it('Auswahl: alle, alle Kameras, eine Kamera', () => {
+    expect(scopeSightings(list, 'alle')).toHaveLength(4)
+    expect(scopeSightings(list, 'kameras').map((x) => x.id)).toEqual([a.id, b.id, alt.id])
+    expect(scopeSightings(list, 'k1').map((x) => x.id)).toEqual([a.id])
+    expect(scopeSightings(list, 'unbekannt')).toHaveLength(0)
+  })
+
+  it('Anzahl je Kamera in Reihenfolge der Kameras, auch ohne Sichtungen', () => {
+    expect(cameraCounts(list, [{ id: 'k2', name: 'Eiche' }, { id: 'k1', name: 'Kirrung' }, { id: 'k3', name: '' }])).toEqual([
+      { id: 'k2', name: 'Eiche', n: 1 },
+      { id: 'k1', name: 'Kirrung', n: 1 },
+      { id: 'k3', name: 'Wildkamera', n: 0 },
+    ])
   })
 })

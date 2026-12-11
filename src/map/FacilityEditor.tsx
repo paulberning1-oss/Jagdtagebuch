@@ -1,6 +1,6 @@
 import { ask } from '../components/ConfirmDialog'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Camera, Footprints, Move, PenLine, Play, Plus, Trash2, Wind } from 'lucide-react'
+import { BarChart3, Camera, Footprints, Move, PenLine, Play, Plus, Trash2, Wind } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Field, Sheet, useToast } from '../components/ui'
 import { db, type Facility } from '../db/db'
@@ -11,6 +11,7 @@ import { savePhoto } from '../lib/image'
 import { navigate } from '../lib/router'
 import { useRunningHunt } from '../journal/hooks'
 import { startHunt } from '../journal/huntActions'
+import { CameraStatsOverlay } from '../sightings/CameraStatsOverlay'
 import { ShootingFieldEditor } from './ShootingFieldEditor'
 
 export function FacilityEditor({
@@ -35,6 +36,7 @@ export function FacilityEditor({
   const stored = useLiveQuery(() => db.facilities.get(id), [id])
   const [draft, setDraft] = useState<Facility | null>(null)
   const toast = useToast()
+  const [showStats, setShowStats] = useState(false)
   const running = useRunningHunt()
   // Anmarschwege dieses Sitzes bzw. alle Sitze (für „Gehört zu Sitz“ bei einem Weg)
   const routes = useLiveQuery(() => db.facilities.filter((f) => f.type === 'anmarsch' && f.standId === id).toArray(), [id]) ?? []
@@ -110,6 +112,12 @@ export function FacilityEditor({
       }
     >
       {draft.demo && <p className="mb-3 text-sm text-hint">Teil des fiktiven Beispielreviers</p>}
+      {draft.type === 'wildkamera' && (
+        <button className="btn btn-primary mb-4 w-full" onClick={() => setShowStats(true)}>
+          <BarChart3 /> Statistik dieser Kamera
+        </button>
+      )}
+      {showStats && <CameraStatsOverlay cameraId={draft.id} name={draft.name} onClose={() => setShowStats(false)} />}
       {info.isStand && (
         <div className="mb-4 grid grid-cols-1 gap-2">
           <button className="btn btn-primary w-full" onClick={() => onWind(draft)}>
